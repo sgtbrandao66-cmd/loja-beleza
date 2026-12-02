@@ -63,6 +63,8 @@ nav a:hover{color:#713f50}
 .auth-tab.active{background:#713f50;color:#fff}
 .order-history{margin-top:20px}
 .order-item{background:#faf7f5;padding:15px;border-radius:10px;margin:10px 0}
+.mp-btn{background:#009EE3;color:#fff;border:0;padding:15px 30px;border-radius:8px;cursor:pointer;font-weight:700;font-size:16px;width:100%;margin-top:15px;display:flex;align-items:center;justify-content:center;gap:10px}
+.mp-btn:hover{background:#0085cc}
 @media(max-width:700px){.hero h1{font-size:28px}nav{display:none}}
 </style>
 </head>
@@ -108,7 +110,6 @@ nav a:hover{color:#713f50}
 
 <div class="cartbar" onclick="openCart()">🛒 <span id="cartCount2">0</span> itens</div>
 
-<!-- MODAL DO CARRINHO -->
 <div class="modal" id="cartModal">
 <div class="box">
 <button class="close" onclick="closeCart()">×</button>
@@ -116,7 +117,6 @@ nav a:hover{color:#713f50}
 </div>
 </div>
 
-<!-- MODAL DE LOGIN/CADASTRO/PERFIL -->
 <div class="modal" id="authModal">
 <div class="box">
 <button class="close" onclick="closeAuth()">×</button>
@@ -128,7 +128,6 @@ nav a:hover{color:#713f50}
 <script>
 const API_URL = 'https://loja-beleza-te2a.onrender.com';
 
-// PRODUTOS PADRÃO
 const DEFAULT_PRODUCTS = [
 {"id":1,"cat":"Corpo e Perfumaria","name":"Hidratante corporal Bio Instinto Vanilla 400 ml","price":24.99,"stock":1,"img":"","emoji":"🧴"},
 {"id":2,"cat":"Corpo e Perfumaria","name":"Hidratante corporal Bio Instinto Melancia 400 ml","price":24.99,"stock":1,"img":"","emoji":"🍉"},
@@ -155,401 +154,178 @@ const DEFAULT_PRODUCTS = [
 ];
 
 let PRODUCTS = JSON.parse(localStorage.getItem('srg_products')) || DEFAULT_PRODUCTS;
-
 const savedStock = JSON.parse(localStorage.getItem('bb_stock') || 'null');
-if(savedStock){
-  PRODUCTS.forEach(p => { if(savedStock[p.id] !== undefined) p.stock = savedStock[p.id]; });
-}
+if(savedStock) PRODUCTS.forEach(p => { if(savedStock[p.id] !== undefined) p.stock = savedStock[p.id]; });
 
-function saveStock(){
-  const stock = {};
-  PRODUCTS.forEach(p => stock[p.id] = p.stock);
-  localStorage.setItem('bb_stock', JSON.stringify(stock));
-}
+function saveStock(){ const s={}; PRODUCTS.forEach(p=>s[p.id]=p.stock); localStorage.setItem('bb_stock',JSON.stringify(s)); }
+function reduzirEstoque(ids){ ids.forEach(id=>{ const p=PRODUCTS.find(x=>x.id===id); if(p&&p.stock>0)p.stock--; }); saveStock(); render(); }
 
-function reduzirEstoque(itemIds){
-  itemIds.forEach(id => {
-    const p = PRODUCTS.find(prod => prod.id === id);
-    if(p && p.stock > 0) p.stock--;
-  });
-  saveStock();
-  render();
-}
-
-let cart = JSON.parse(localStorage.getItem('bb_cart') || '[]');
+let cart = JSON.parse(localStorage.getItem('bb_cart')||'[]');
 let category = 'Todas';
-let currentUser = JSON.parse(localStorage.getItem('srg_user') || 'null');
+let currentUser = JSON.parse(localStorage.getItem('srg_user')||'null');
 
-function money(n){ return 'R$ ' + Number(n).toFixed(2).replace('.',','); }
-function saveCart(){ localStorage.setItem('bb_cart', JSON.stringify(cart)); }
+function money(n){ return 'R$ '+Number(n).toFixed(2).replace('.',','); }
+function saveCart(){ localStorage.setItem('bb_cart',JSON.stringify(cart)); }
+function total(){ let s=0; cart.forEach(i=>{ if(PRODUCTS[i]) s+=PRODUCTS[i].price; }); return s; }
 
-function total(){ 
-  let sum = 0;
-  cart.forEach(idx => {
-    if(PRODUCTS[idx]) sum += PRODUCTS[idx].price;
-  });
-  return sum;
-}
-
-// ============================================
-// 🔐 SISTEMA DE AUTENTICAÇÃO
-// ============================================
-function getUsers(){ return JSON.parse(localStorage.getItem('srg_users') || '[]'); }
-function saveUsers(u){ localStorage.setItem('srg_users', JSON.stringify(u)); }
+// AUTH
+function getUsers(){ return JSON.parse(localStorage.getItem('srg_users')||'[]'); }
+function saveUsers(u){ localStorage.setItem('srg_users',JSON.stringify(u)); }
 
 function renderAuthArea(){
-  const area = document.getElementById('authArea');
-  if(currentUser){
-    area.innerHTML = `<div class="user-badge" onclick="event.stopPropagation(); openAuth('profile')">👤 ${currentUser.name.split(' ')[0]}</div>`;
-  } else {
-    area.innerHTML = `<button class="login-btn" onclick="openAuth('login')">Entrar / Cadastrar</button>`;
-  }
+  const a=document.getElementById('authArea');
+  if(currentUser) a.innerHTML=`<div class="user-badge" onclick="event.stopPropagation();openAuth('profile')">👤 ${currentUser.name.split(' ')[0]}</div>`;
+  else a.innerHTML=`<button class="login-btn" onclick="openAuth('login')">Entrar / Cadastrar</button>`;
 }
 
 function openAuth(mode){
   document.getElementById('authModal').classList.add('show');
-  if(currentUser){
-    document.getElementById('authTabsContainer').innerHTML = '';
-    renderProfile();
-  } else {
-    document.getElementById('authTabsContainer').innerHTML = `
-      <div class="auth-tabs">
-        <div class="auth-tab ${mode==='login'?'active':''}" id="tabLogin" onclick="showAuthTab('login')">Entrar</div>
-        <div class="auth-tab ${mode==='register'?'active':''}" id="tabRegister" onclick="showAuthTab('register')">Cadastrar</div>
-      </div>
-    `;
-    showAuthTab(mode || 'login');
+  if(currentUser){ document.getElementById('authTabsContainer').innerHTML=''; renderProfile(); }
+  else {
+    document.getElementById('authTabsContainer').innerHTML=`<div class="auth-tabs"><div class="auth-tab ${mode==='login'?'active':''}" id="tabLogin" onclick="showAuthTab('login')">Entrar</div><div class="auth-tab ${mode==='register'?'active':''}" id="tabRegister" onclick="showAuthTab('register')">Cadastrar</div></div>`;
+    showAuthTab(mode||'login');
   }
 }
-
 function closeAuth(){ document.getElementById('authModal').classList.remove('show'); }
-
 function showAuthTab(tab){
-  document.getElementById('tabLogin').classList.toggle('active', tab==='login');
-  document.getElementById('tabRegister').classList.toggle('active', tab==='register');
-  const content = document.getElementById('authContent');
-  if(tab === 'login'){
-    content.innerHTML = `
-      <h2 style="color:#713f50;margin-bottom:15px">Entrar na sua conta</h2>
-      <input class="input" id="loginEmail" placeholder="E-mail" type="email">
-      <input class="input" id="loginPassword" placeholder="Senha" type="password">
-      <button class="btn-primary" style="width:100%;margin-top:10px" onclick="doLogin()">Entrar</button>
-      <p style="text-align:center;margin-top:15px;color:#777;font-size:13px">Não tem conta? <a href="#" onclick="showAuthTab('register')" style="color:#713f50">Cadastre-se</a></p>
-    `;
-  } else if(tab === 'register'){
-    content.innerHTML = `
-      <h2 style="color:#713f50;margin-bottom:15px">Criar nova conta</h2>
-      <input class="input" id="regName" placeholder="Nome completo">
-      <input class="input" id="regEmail" placeholder="E-mail" type="email">
-      <input class="input" id="regPhone" placeholder="WhatsApp (11) 99999-9999">
-      <input class="input" id="regAddress" placeholder="Endereço completo">
-      <input class="input" id="regPassword" placeholder="Crie uma senha" type="password">
-      <button class="btn-primary" style="width:100%;margin-top:10px" onclick="doRegister()">Cadastrar</button>
-      <p style="text-align:center;margin-top:15px;color:#777;font-size:13px">Já tem conta? <a href="#" onclick="showAuthTab('login')" style="color:#713f50">Entrar</a></p>
-    `;
-  }
+  document.getElementById('tabLogin').classList.toggle('active',tab==='login');
+  document.getElementById('tabRegister').classList.toggle('active',tab==='register');
+  const c=document.getElementById('authContent');
+  if(tab==='login') c.innerHTML=`<h2 style="color:#713f50;margin-bottom:15px">Entrar</h2><input class="input" id="loginEmail" placeholder="E-mail" type="email"><input class="input" id="loginPassword" placeholder="Senha" type="password"><button class="btn-primary" style="width:100%;margin-top:10px" onclick="doLogin()">Entrar</button>`;
+  else c.innerHTML=`<h2 style="color:#713f50;margin-bottom:15px">Cadastrar</h2><input class="input" id="regName" placeholder="Nome"><input class="input" id="regEmail" placeholder="E-mail" type="email"><input class="input" id="regPhone" placeholder="WhatsApp"><input class="input" id="regAddress" placeholder="Endereço"><input class="input" id="regPassword" placeholder="Senha" type="password"><button class="btn-primary" style="width:100%;margin-top:10px" onclick="doRegister()">Cadastrar</button>`;
 }
-
 function renderProfile(){
-  const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]').filter(o => o.customer.email === currentUser.email);
-  document.getElementById('authContent').innerHTML = `
-    <h2 style="color:#713f50;margin-bottom:15px">👤 Minha Conta</h2>
-    <div style="background:#faf7f5;padding:15px;border-radius:10px;margin-bottom:20px">
-      <p><b>Nome:</b> ${currentUser.name}</p>
-      <p><b>Email:</b> ${currentUser.email}</p>
-      <p><b>WhatsApp:</b> ${currentUser.phone}</p>
-      <p><b>Endereço:</b> ${currentUser.address}</p>
-    </div>
-    <h3 style="color:#713f50;margin-bottom:10px">📦 Meus Pedidos (${orders.length})</h3>
-    <div class="order-history">
-      ${orders.length === 0 ? '<p style="color:#999;text-align:center;padding:20px">Nenhum pedido ainda</p>' : 
-        orders.slice().reverse().map(o => `
-          <div class="order-item">
-            <div style="display:flex;justify-content:space-between;margin-bottom:8px">
-              <b>${o.id}</b>
-              <span style="color:${o.status==='Pago'?'#28a745':o.status==='Pendente'?'#f0b500':'#dc3545'}">${o.status}</span>
-            </div>
-            <div style="font-size:13px;color:#555">
-              💰 ${money(o.total)} • 📅 ${new Date(o.date).toLocaleString('pt-BR')}<br>
-              🛍️ ${o.items.join(', ')}
-            </div>
-          </div>
-        `).join('')
-      }
-    </div>
-    <button style="width:100%;margin-top:20px;background:#dc3545;color:#fff;border:0;padding:12px;border-radius:25px;cursor:pointer;font-weight:700" onclick="doLogout()">Sair da conta</button>
-  `;
+  const orders=JSON.parse(localStorage.getItem('bb_orders')||'[]').filter(o=>o.customer.email===currentUser.email);
+  document.getElementById('authContent').innerHTML=`<h2 style="color:#713f50;margin-bottom:15px">👤 Minha Conta</h2><div style="background:#faf7f5;padding:15px;border-radius:10px;margin-bottom:20px"><p><b>Nome:</b> ${currentUser.name}</p><p><b>Email:</b> ${currentUser.email}</p><p><b>WhatsApp:</b> ${currentUser.phone}</p><p><b>Endereço:</b> ${currentUser.address}</p></div><h3 style="color:#713f50;margin-bottom:10px">📦 Meus Pedidos (${orders.length})</h3><div class="order-history">${orders.length===0?'<p style="color:#999;text-align:center;padding:20px">Nenhum pedido</p>':orders.slice().reverse().map(o=>`<div class="order-item"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>${o.id}</b><span style="color:${o.status==='Pago'?'#28a745':o.status==='Pendente'?'#f0b500':'#dc3545'}">${o.status}</span></div><div style="font-size:13px;color:#555">💰 ${money(o.total)} • 📅 ${new Date(o.date).toLocaleString('pt-BR')}<br>🛍️ ${o.items.join(', ')}</div></div>`).join('')}</div><button style="width:100%;margin-top:20px;background:#dc3545;color:#fff;border:0;padding:12px;border-radius:25px;cursor:pointer;font-weight:700" onclick="doLogout()">Sair</button>`;
 }
-
 function doRegister(){
-  const name = document.getElementById('regName').value.trim();
-  const email = document.getElementById('regEmail').value.trim().toLowerCase();
-  const phone = document.getElementById('regPhone').value.trim();
-  const address = document.getElementById('regAddress').value.trim();
-  const password = document.getElementById('regPassword').value;
-  if(!name || !email || !phone || !address || !password){ alert('⚠️ Preencha todos os campos!'); return; }
-  if(!email.includes('@')){ alert('⚠️ Email inválido!'); return; }
-  const users = getUsers();
-  if(users.find(u => u.email === email)){ alert('⚠️ Este email já está cadastrado!'); return; }
-  const newUser = { name, email, phone, address, password };
-  users.push(newUser);
-  saveUsers(users);
-  currentUser = newUser;
-  localStorage.setItem('srg_user', JSON.stringify(currentUser));
-  renderAuthArea();
-  closeAuth();
-  alert('✅ Conta criada com sucesso! Bem-vindo(a), ' + name.split(' ')[0] + '!');
+  const n=document.getElementById('regName').value.trim(),e=document.getElementById('regEmail').value.trim().toLowerCase(),ph=document.getElementById('regPhone').value.trim(),ad=document.getElementById('regAddress').value.trim(),pw=document.getElementById('regPassword').value;
+  if(!n||!e||!ph||!ad||!pw){alert('Preencha tudo!');return;}
+  if(!e.includes('@')){alert('Email inválido!');return;}
+  const users=getUsers();
+  if(users.find(u=>u.email===e)){alert('Email já cadastrado!');return;}
+  const nu={name:n,email:e,phone:ph,address:ad,password:pw};
+  users.push(nu);saveUsers(users);currentUser=nu;localStorage.setItem('srg_user',JSON.stringify(nu));renderAuthArea();closeAuth();alert('✅ Conta criada!');
 }
-
 function doLogin(){
-  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-  const password = document.getElementById('loginPassword').value;
-  if(!email || !password){ alert('⚠️ Preencha email e senha!'); return; }
-  const users = getUsers();
-  const user = users.find(u => u.email === email && u.password === password);
-  if(!user){ alert('❌ Email ou senha incorretos!'); return; }
-  currentUser = user;
-  localStorage.setItem('srg_user', JSON.stringify(currentUser));
-  renderAuthArea();
-  closeAuth();
-  alert('✅ Login realizado! Bem-vindo(a) de volta, ' + user.name.split(' ')[0] + '!');
+  const e=document.getElementById('loginEmail').value.trim().toLowerCase(),pw=document.getElementById('loginPassword').value;
+  if(!e||!pw){alert('Preencha tudo!');return;}
+  const u=getUsers().find(x=>x.email===e&&x.password===pw);
+  if(!u){alert('Email ou senha incorretos!');return;}
+  currentUser=u;localStorage.setItem('srg_user',JSON.stringify(u));renderAuthArea();closeAuth();alert('✅ Login realizado!');
 }
+function doLogout(){ currentUser=null;localStorage.removeItem('srg_user');renderAuthArea();closeAuth();alert('👋 Saiu da conta.'); }
 
-function doLogout(){
-  currentUser = null;
-  localStorage.removeItem('srg_user');
-  renderAuthArea();
-  closeAuth();
-  alert('👋 Você saiu da conta.');
-}
-
-// ============================================
-// 🛒 RENDERIZAÇÃO DA LOJA
-// ============================================
+// LOJA
 function render(){
-  const q = document.getElementById('search').value.toLowerCase();
-  const cats = ['Todas', ...new Set(PRODUCTS.map(p => p.cat))];
-  document.getElementById('filters').innerHTML = cats.map(c =>
-    `<button class="filter ${category===c?'on':''}" onclick="filterCat('${c}')">${c}</button>`
-  ).join('');
-  const arr = PRODUCTS.filter(p =>
-    (category==='Todas' || p.cat===category) && p.name.toLowerCase().includes(q)
-  );
-  document.getElementById('grid').innerHTML = arr.length ? arr.map(p => {
-    const stockClass = p.stock <= 1 ? 'stock-low' : '';
-    let imgHtml = '';
-    let emojiHtml = '';
-    if(p.img && p.img.trim() !== ''){
-      imgHtml = `<img src="${p.img}" alt="${p.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">`;
-      emojiHtml = `<span style="display:none">${p.emoji || '📦'}</span>`;
-    } else {
-      emojiHtml = `<span>${p.emoji || '📦'}</span>`;
-    }
-    return `
-    <div class="card">
-      <div class="img-container">${imgHtml}${emojiHtml}</div>
-      <div class="info">
-        <div class="cat">${p.cat}</div>
-        <div class="name">${p.name}</div>
-        <div class="price">${money(p.price)}</div>
-        <div class="stock ${stockClass}">${p.stock > 0 ? (p.stock <= 1 ? '⚠️ Último!' : '✓ Em estoque ('+p.stock+')') : '✗ Esgotado'}</div>
-        <button class="add" onclick="addToCart(${p.id})" ${p.stock<1?'disabled':''}>${p.stock<1 ? 'Esgotado' : 'Adicionar ao carrinho'}</button>
-      </div>
-    </div>`;
-  }).join('') : '<p style="text-align:center;padding:40px;color:#999;grid-column:1/-1">Nenhum produto encontrado.</p>';
-  updateCartCount();
-  renderAuthArea();
+  const q=document.getElementById('search').value.toLowerCase();
+  const cats=['Todas',...new Set(PRODUCTS.map(p=>p.cat))];
+  document.getElementById('filters').innerHTML=cats.map(c=>`<button class="filter ${category===c?'on':''}" onclick="filterCat('${c}')">${c}</button>`).join('');
+  const arr=PRODUCTS.filter(p=>(category==='Todas'||p.cat===category)&&p.name.toLowerCase().includes(q));
+  document.getElementById('grid').innerHTML=arr.length?arr.map(p=>{
+    const sc=p.stock<=1?'stock-low':'';
+    let ih='',eh='';
+    if(p.img&&p.img.trim()!==''){ih=`<img src="${p.img}" alt="${p.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">`;eh=`<span style="display:none">${p.emoji||'📦'}</span>`;}
+    else eh=`<span>${p.emoji||'📦'}</span>`;
+    return `<div class="card"><div class="img-container">${ih}${eh}</div><div class="info"><div class="cat">${p.cat}</div><div class="name">${p.name}</div><div class="price">${money(p.price)}</div><div class="stock ${sc}">${p.stock>0?(p.stock<=1?'⚠️ Último!':'✓ Em estoque ('+p.stock+')'):'✗ Esgotado'}</div><button class="add" onclick="addToCart(${p.id})" ${p.stock<1?'disabled':''}>${p.stock<1?'Esgotado':'Adicionar ao carrinho'}</button></div></div>`;
+  }).join(''):'<p style="text-align:center;padding:40px;color:#999;grid-column:1/-1">Nenhum produto.</p>';
+  updateCartCount();renderAuthArea();
 }
-
-function filterCat(c){ category = c; render(); }
-
+function filterCat(c){category=c;render();}
 function addToCart(id){
-  const idx = PRODUCTS.findIndex(p => p.id === id);
-  if(idx === -1) return;
-  const qty = cart.filter(i => i === idx).length;
-  if(qty >= PRODUCTS[idx].stock){
-    alert('⚠️ Estoque insuficiente! Disponível: ' + PRODUCTS[idx].stock);
-    return;
-  }
-  cart.push(idx);
-  saveCart();
-  updateCartCount();
-  const btn = event.target;
-  const orig = btn.textContent;
-  btn.textContent = '✓ Adicionado!';
-  btn.style.background = '#28a745';
-  setTimeout(() => { btn.textContent = orig; btn.style.background = ''; }, 1000);
+  const idx=PRODUCTS.findIndex(p=>p.id===id);if(idx===-1)return;
+  const qty=cart.filter(i=>i===idx).length;
+  if(qty>=PRODUCTS[idx].stock){alert('⚠️ Estoque insuficiente!');return;}
+  cart.push(idx);saveCart();updateCartCount();
+  const b=event.target,o=b.textContent;b.textContent='✓ Adicionado!';b.style.background='#28a745';
+  setTimeout(()=>{b.textContent=o;b.style.background='';},1000);
 }
-
-function updateCartCount(){
-  document.getElementById('cartCount').textContent = cart.length;
-  document.getElementById('cartCount2').textContent = cart.length;
-}
-
-function openCart(){ renderCartStep(1); document.getElementById('cartModal').classList.add('show'); }
-function closeCart(){ document.getElementById('cartModal').classList.remove('show'); }
+function updateCartCount(){document.getElementById('cartCount').textContent=cart.length;document.getElementById('cartCount2').textContent=cart.length;}
+function openCart(){renderCartStep(1);document.getElementById('cartModal').classList.add('show');}
+function closeCart(){document.getElementById('cartModal').classList.remove('show');}
 
 function renderCartStep(step){
-  const box = document.getElementById('cartContent');
-  if(step === 1){
-    box.innerHTML = `
-      <h2 style="color:#713f50;margin-bottom:15px">🛒 Seu carrinho</h2>
-      ${cart.length === 0 ? '<p style="padding:20px;text-align:center;color:#999">Carrinho vazio</p>' :
-        cart.map((idx, n) => `
-          <div class="item-row">
-            <div><div style="font-weight:700">${PRODUCTS[idx].name}</div><div style="font-size:12px;color:#777">${PRODUCTS[idx].cat}</div></div>
-            <div style="display:flex;align-items:center;gap:10px"><b>${money(PRODUCTS[idx].price)}</b><button onclick="removeFromCart(${n})" style="background:#dc3545;color:#fff;border:0;padding:5px 10px;border-radius:15px;cursor:pointer">×</button></div>
-          </div>`).join('')
-      }
-      ${cart.length > 0 ? `<div class="total">Total: ${money(total())}</div>` : ''}
-      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
-        <button class="btn-secondary" onclick="closeCart()">Continuar</button>
-        ${cart.length > 0 ? `<button class="btn-primary" onclick="renderCartStep(2)">Finalizar</button>` : ''}
-      </div>`;
-  } else if(step === 2){
-    const nameVal = currentUser ? currentUser.name : '';
-    const phoneVal = currentUser ? currentUser.phone : '';
-    const emailVal = currentUser ? currentUser.email : '';
-    const addrVal = currentUser ? currentUser.address : '';
-    
-    const valorCorreto = total();
-    
-    box.innerHTML = `
-      <div class="steps">
-        <div class="step active">1 Carrinho</div>
-        <div class="step active">2 Pagamento</div>
-        <div class="step">3 Confirmar</div>
-      </div>
-      <h2 style="color:#713f50;margin-bottom:15px">💰 Pagamento Seguro</h2>
-      ${currentUser ? '<div class="alert" style="background:#d4edda;border-left-color:#28a745">✅ Logado como <b>'+currentUser.name+'</b>. Dados preenchidos automaticamente!</div>' : ''}
-      
-      <div class="alert" style="background:#e8f5e9;border-left-color:#28a745;padding:15px;border-radius:10px;margin:15px 0">
-        <b>🔒 Pagamento via Mercado Pago</b><br><br>
-        Você será redirecionado para a página segura do Mercado Pago onde poderá escolher:<br><br>
-        📱 <b>PIX</b> — Pagamento instantâneo<br>
-        💳 <b>Cartão de Crédito</b> — Até 12x sem juros<br>
-        💳 <b>Cartão de Débito</b> — Débito direto<br>
-        💳 <b>Cartão Pré-pago</b> — Cartões virtuais<br>
-        📄 <b>Boleto Bancário</b> — Vencimento em 3 dias<br><br>
-        <i>Todas as formas de pagamento são processadas com segurança pelo Mercado Pago.</i>
-      </div>
-      
-      <h3 style="color:#713f50;margin:20px 0 10px">👤 Seus dados</h3>
-      <input class="input" id="cName" placeholder="Nome completo" value="${nameVal}">
-      <input class="input" id="cPhone" placeholder="WhatsApp (11) 99999-9999" value="${phoneVal}">
-      <input class="input" id="cEmail" placeholder="E-mail" type="email" value="${emailVal}">
-      <input class="input" id="cAddress" placeholder="Endereço completo" value="${addrVal}">
-      
-      <div style="display:flex;gap:10px;justify-content:space-between;margin-top:20px">
-        <button class="btn-secondary" onclick="renderCartStep(1)">Voltar</button>
-        <button class="btn-primary" onclick="processPayment()">Pagar ${money(valorCorreto)}</button>
-      </div>`;
+  const box=document.getElementById('cartContent');
+  if(step===1){
+    box.innerHTML=`<h2 style="color:#713f50;margin-bottom:15px">🛒 Carrinho</h2>${cart.length===0?'<p style="padding:20px;text-align:center;color:#999">Vazio</p>':cart.map((idx,n)=>`<div class="item-row"><div><div style="font-weight:700">${PRODUCTS[idx].name}</div><div style="font-size:12px;color:#777">${PRODUCTS[idx].cat}</div></div><div style="display:flex;align-items:center;gap:10px"><b>${money(PRODUCTS[idx].price)}</b><button onclick="removeFromCart(${n})" style="background:#dc3545;color:#fff;border:0;padding:5px 10px;border-radius:15px;cursor:pointer">×</button></div></div>`).join('')}${cart.length>0?`<div class="total">Total: ${money(total())}</div>`:''}<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px"><button class="btn-secondary" onclick="closeCart()">Continuar</button>${cart.length>0?`<button class="btn-primary" onclick="renderCartStep(2)">Finalizar</button>`:''}</div>`;
+  } else if(step===2){
+    const nv=currentUser?currentUser.name:'',pv=currentUser?currentUser.phone:'',ev=currentUser?currentUser.email:'',av=currentUser?currentUser.address:'';
+    const valor=total();
+    box.innerHTML=`<div class="steps"><div class="step active">1 Carrinho</div><div class="step active">2 Pagamento</div><div class="step">3 Confirmar</div></div><h2 style="color:#713f50;margin-bottom:15px">💰 Pagamento Seguro</h2>${currentUser?`<div class="alert" style="background:#d4edda;border-left-color:#28a745">✅ Logado como <b>${currentUser.name}</b></div>`:''}<div class="alert" style="background:#e8f5e9;border-left-color:#28a745;padding:15px;border-radius:10px;margin:15px 0"><b>🔒 Mercado Pago Checkout</b><br><br>Você será redirecionado para o Mercado Pago onde poderá pagar com:<br><br>📱 PIX<br>💳 Cartão de Crédito (até 12x)<br>💳 Cartão de Débito<br>💳 Cartão Pré-pago<br>📄 Boleto Bancário</div><h3 style="color:#713f50;margin:20px 0 10px">👤 Seus dados</h3><input class="input" id="cName" placeholder="Nome completo" value="${nv}"><input class="input" id="cPhone" placeholder="WhatsApp" value="${pv}"><input class="input" id="cEmail" placeholder="E-mail" type="email" value="${ev}"><input class="input" id="cAddress" placeholder="Endereço" value="${av}"><div style="display:flex;gap:10px;justify-content:space-between;margin-top:20px"><button class="btn-secondary" onclick="renderCartStep(1)">Voltar</button><button class="btn-primary" onclick="processPayment()">Pagar ${money(valor)}</button></div>`;
   }
 }
 
-function removeFromCart(n){ cart.splice(n, 1); saveCart(); updateCartCount(); renderCartStep(1); }
+function removeFromCart(n){cart.splice(n,1);saveCart();updateCartCount();renderCartStep(1);}
 
 async function processPayment(){
-  const name = document.getElementById('cName').value.trim();
-  const phone = document.getElementById('cPhone').value.trim();
-  const email = document.getElementById('cEmail').value.trim();
-  const address = document.getElementById('cAddress').value.trim();
-  if(!name || !phone || !address){ alert('⚠️ Preencha nome, WhatsApp e endereço!'); return; }
+  const name=document.getElementById('cName').value.trim();
+  const phone=document.getElementById('cPhone').value.trim();
+  const email=document.getElementById('cEmail').value.trim();
+  const address=document.getElementById('cAddress').value.trim();
+  if(!name||!phone||!address){alert('⚠️ Preencha nome, WhatsApp e endereço!');return;}
   
-  const box = document.getElementById('cartContent');
-  box.innerHTML = `<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Redirecionando para o Mercado Pago...</h2><p>Aguarde um momento</p></div>`;
+  const box=document.getElementById('cartContent');
+  box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Criando link de pagamento...</h2></div>`;
   
-  const orderId = 'BB' + Date.now().toString().slice(-8);
-  const valor = total();
-  const itemIds = cart.map(i => PRODUCTS[i].id);
-  
-  const mpItems = cart.map(i => ({
-    title: PRODUCTS[i].name,
-    quantity: 1,
-    unit_price: PRODUCTS[i].price,
-    currency_id: 'BRL'
-  }));
-  
-  console.log('Enviando pagamento:', { orderId, valor, items: mpItems.length });
+  const orderId='BB'+Date.now().toString().slice(-8);
+  const valor=total();
+  const itemIds=cart.map(i=>PRODUCTS[i].id);
+  const mpItems=cart.map(i=>({title:PRODUCTS[i].name,quantity:1,unit_price:PRODUCTS[i].price,currency_id:'BRL'}));
   
   try {
-    const response = await fetch(`${API_URL}/api/criar-preferencia`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        orderId,
-        amount: valor,
-        customerName: name,
-        customerEmail: email,
-        items: mpItems
-      })
+    const response=await fetch(`${API_URL}/api/criar-preferencia`,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({orderId,amount:valor,customerName:name,customerEmail:email,items:mpItems})
     });
-    const data = await response.json();
-    if(!response.ok) throw new Error(data.error || 'Erro ao criar pagamento');
+    const data=await response.json();
+    if(!response.ok) throw new Error(data.error||'Erro');
     
-    // Salva o pedido como "Pendente" (NÃO como "Pago")
-    const order = { 
-      id: orderId, 
-      date: new Date().toISOString(), 
-      customer: { name, phone, email, address }, 
-      items: cart.map(i => PRODUCTS[i].name), 
-      itemIds, 
-      total: valor, 
-      status: 'Pendente', 
-      paymentId: data.preferenceId, 
-      paymentMethod: 'Checkout Pro' 
-    };
-    const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+    // Salva como PENDENTE (não como Pago!)
+    const order={id:orderId,date:new Date().toISOString(),customer:{name,phone,email,address},items:cart.map(i=>PRODUCTS[i].name),itemIds,total:valor,status:'Pendente',paymentId:data.preferenceId,paymentMethod:'Checkout Pro'};
+    const orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');
     orders.push(order);
-    localStorage.setItem('bb_orders', JSON.stringify(orders));
+    localStorage.setItem('bb_orders',JSON.stringify(orders));
     
-    window.location.href = data.initPoint;
+    // CORREÇÃO: Abre em NOVA ABA para não quebrar a loja
+    window.open(data.initPoint,'_blank');
     
-  } catch (error) {
-    console.error('Erro no pagamento:', error);
-    box.innerHTML = `<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro no pagamento</h2><p>${error.message}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
+    // Mostra mensagem na loja atual
+    box.innerHTML=`<div class="success"><div class="icon">✅</div><h2 style="color:#28a745">Link de pagamento criado!</h2><p>Pedido: <b>${orderId}</b></p><p style="color:#713f50;margin:10px 0">O link de pagamento foi aberto em outra aba.<br>Complete o pagamento lá e volte aqui.</p><p style="font-size:13px;color:#777">⏳ O status do pedido ficará como <b>"Pendente"</b> até o pagamento ser confirmado.</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>`;
+    
+  } catch(error){
+    console.error('Erro:',error);
+    box.innerHTML=`<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro</h2><p>${error.message}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
   }
 }
 
-// VERIFICA SE VOLTOU DO MERCADO PAGO
-// CORREÇÃO: Só marca como "Pago" se status === 'approved'
-// Se voltar sem pagar (pending/failure), mantém como "Pendente"
+// VERIFICA RETORNO DO MP (apenas se voltou pela mesma aba)
 function checkReturnFromMP(){
-  const params = new URLSearchParams(window.location.search);
-  const status = params.get('status');
-  const orderId = params.get('order_id');
+  const params=new URLSearchParams(window.location.search);
+  const status=params.get('status');
+  const orderId=params.get('order_id');
   
-  if(status && orderId){
-    const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
-    const idx = orders.findIndex(o => o.id === orderId);
+  if(status&&orderId){
+    const orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');
+    const idx=orders.findIndex(o=>o.id===orderId);
     
-    if(status === 'approved'){
-      // Pagamento aprovado → marca como Pago
-      if(idx !== -1){
-        orders[idx].status = 'Pago';
-        orders[idx].paidAt = new Date().toISOString();
-        localStorage.setItem('bb_orders', JSON.stringify(orders));
-        const itemIds = orders[idx].itemIds || [];
-        reduzirEstoque(itemIds);
-        cart = []; saveCart(); updateCartCount();
+    if(status==='approved'){
+      if(idx!==-1){
+        orders[idx].status='Pago';
+        orders[idx].paidAt=new Date().toISOString();
+        localStorage.setItem('bb_orders',JSON.stringify(orders));
+        reduzirEstoque(orders[idx].itemIds||[]);
+        cart=[];saveCart();updateCartCount();
       }
-      alert('✅ Pagamento aprovado! Pedido ' + orderId + ' confirmado!');
-    } else if(status === 'failure'){
-      // Pagamento falhou → mantém como Pendente ou marca como Cancelado
-      if(idx !== -1){
-        orders[idx].status = 'Cancelado';
-        localStorage.setItem('bb_orders', JSON.stringify(orders));
-      }
-      alert('❌ Pagamento não foi aprovado. Tente novamente.');
-    } else if(status === 'pending'){
-      // CORREÇÃO: Volta sem pagar → mantém como Pendente (NÃO confirma)
-      if(idx !== -1){
-        orders[idx].status = 'Pendente';
-        localStorage.setItem('bb_orders', JSON.stringify(orders));
-      }
-      alert('⏳ Pagamento pendente. Você pode finalizar depois pelo painel de pedidos.');
+      alert('✅ Pagamento aprovado! Pedido '+orderId+' confirmado!');
+    } else if(status==='failure'){
+      if(idx!==-1){orders[idx].status='Cancelado';localStorage.setItem('bb_orders',JSON.stringify(orders));}
+      alert('❌ Pagamento não aprovado.');
+    } else {
+      // pending ou sem status → mantém como Pendente
+      if(idx!==-1){orders[idx].status='Pendente';localStorage.setItem('bb_orders',JSON.stringify(orders));}
+      alert('⏳ Pagamento pendente. Verifique no painel de pedidos.');
     }
-    
-    window.history.replaceState({}, '', window.location.pathname);
+    window.history.replaceState({},'',window.location.pathname);
   }
 }
 
