@@ -192,7 +192,15 @@ let selectedPayment = 'pix';
 
 function money(n){ return 'R$ ' + Number(n).toFixed(2).replace('.',','); }
 function saveCart(){ localStorage.setItem('bb_cart', JSON.stringify(cart)); }
-function total(){ return cart.reduce((s,i) => s + PRODUCTS[i].price, 0); }
+
+// CORREÇÃO: Função total() agora calcula corretamente
+function total(){ 
+  let sum = 0;
+  cart.forEach(idx => {
+    if(PRODUCTS[idx]) sum += PRODUCTS[idx].price;
+  });
+  return sum;
+}
 
 // ============================================
 // 🔐 SISTEMA DE AUTENTICAÇÃO
@@ -425,6 +433,9 @@ function renderCartStep(step){
       paymentInfo = `<div class="alert" style="background:#d4edda;border-left-color:#28a745">💳 <b>Cartão selecionado</b><br>Você será redirecionado para a página segura do Mercado Pago.<br>Lá poderá pagar com cartão de crédito, débito ou boleto.</div>`;
     }
     
+    // CORREÇÃO: Mostra o valor correto calculado pela função total()
+    const valorCorreto = total();
+    
     box.innerHTML = `
       <div class="steps">
         <div class="step active">1 Carrinho</div>
@@ -455,7 +466,7 @@ function renderCartStep(step){
       
       <div style="display:flex;gap:10px;justify-content:space-between;margin-top:20px">
         <button class="btn-secondary" onclick="renderCartStep(1)">Voltar</button>
-        <button class="btn-primary" onclick="processPayment()">Pagar ${money(total())}</button>
+        <button class="btn-primary" onclick="processPayment()">Pagar ${money(valorCorreto)}</button>
       </div>`;
   }
 }
@@ -478,8 +489,12 @@ async function processPayment(){
   box.innerHTML = `<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Processando pagamento...</h2><p>Aguarde um momento</p></div>`;
   
   const orderId = 'BB' + Date.now().toString().slice(-8);
+  
+  // CORREÇÃO: Usa a função total() que calcula corretamente
   const valor = total();
   const itemIds = cart.map(i => PRODUCTS[i].id);
+  
+  // CORREÇÃO: Monta os itens corretamente para o Mercado Pago
   const mpItems = cart.map(i => ({
     title: PRODUCTS[i].name,
     quantity: 1,
@@ -487,17 +502,35 @@ async function processPayment(){
     currency_id: 'BRL'
   }));
   
+  console.log('Enviando pagamento:', { orderId, valor, items: mpItems.length });
+  
   try {
     if(selectedPayment === 'pix'){
       // ===== PAGAMENTO VIA PIX =====
       const response = await fetch(`${API_URL}/api/criar-pix`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orderId, amount: valor, customerName: name, customerEmail: email, description: `Pedido ${orderId} - ${name}` })
+        body: JSON.stringify({ 
+          orderId, 
+          amount: valor, 
+          customerName: name, 
+          customerEmail: email, 
+          description: `Pedido ${orderId} - ${name}` 
+        })
       });
       const data = await response.json();
       if(!response.ok) throw new Error(data.error || 'Erro ao gerar PIX');
       
-      const order = { id: orderId, date: new Date().toISOString(), customer: { name, phone, email, address }, items: cart.map(i => PRODUCTS[i].name), itemIds, total: valor, status: 'Aguardando Pagamento', paymentId: data.paymentId, paymentMethod: 'PIX' };
+      const order = { 
+        id: orderId, 
+        date: new Date().toISOString(), 
+        customer: { name, phone, email, address }, 
+        items: cart.map(i => PRODUCTS[i].name), 
+        itemIds, 
+        total: valor, 
+        status: 'Aguardando Pagamento', 
+        paymentId: data.paymentId, 
+        paymentMethod: 'PIX' 
+      };
       const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
       orders.push(order);
       localStorage.setItem('bb_orders', JSON.stringify(orders));
@@ -533,17 +566,26 @@ async function processPayment(){
       const data = await response.json();
       if(!response.ok) throw new Error(data.error || 'Erro ao criar pagamento');
       
-      // Salva o pedido como "pendente" antes de redirecionar
-      const order = { id: orderId, date: new Date().toISOString(), customer: { name, phone, email, address }, items: cart.map(i => PRODUCTS[i].name), itemIds, total: valor, status: 'Aguardando Pagamento', paymentId: data.preferenceId, paymentMethod: 'Checkout Pro' };
+      const order = { 
+        id: orderId, 
+        date: new Date().toISOString(), 
+        customer: { name, phone, email, address }, 
+        items: cart.map(i => PRODUCTS[i].name), 
+        itemIds, 
+        total: valor, 
+        status: 'Aguardando Pagamento', 
+        paymentId: data.preferenceId, 
+        paymentMethod: 'Checkout Pro' 
+      };
       const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
       orders.push(order);
       localStorage.setItem('bb_orders', JSON.stringify(orders));
       
-      // Redireciona para a página de pagamento do Mercado Pago
       window.location.href = data.initPoint;
     }
     
   } catch (error) {
+    console.error('Erro no pagamento:', error);
     box.innerHTML = `<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro no pagamento</h2><p>${error.message}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
   }
 }
@@ -575,7 +617,7 @@ async function verificarPagamento(orderId, itemIds){
   }, 5000);
 }
 
-// VERIFICA SE VOLTOU DO MERCADO PAGO (após pagamento com cartão)
+// VERIFICA SE VOLTOU DO MERCADO PAGO
 function checkReturnFromMP(){
   const params = new URLSearchParams(window.location.search);
   const status = params.get('status');
