@@ -72,13 +72,6 @@ nav a:hover{color:#713f50}
 .payment-opt:hover{border-color:#713f50}
 .payment-opt.selected{border-color:#713f50;background:#f7e8ee}
 .payment-opt .icon{font-size:24px;display:block;margin-bottom:5px}
-.card-form{background:#faf7f5;padding:15px;border-radius:10px;margin:15px 0}
-.card-row{display:flex;gap:10px}
-.card-row .input{flex:1}
-.installments{margin:10px 0}
-.installment-opt{padding:10px;border:1px solid #e9e1dd;border-radius:8px;margin:5px 0;cursor:pointer;display:flex;justify-content:space-between}
-.installment-opt:hover{background:#f7e8ee}
-.installment-opt.selected{background:#713f50;color:#fff;border-color:#713f50}
 @media(max-width:700px){.hero h1{font-size:28px}nav{display:none}}
 </style>
 </head>
@@ -195,8 +188,7 @@ function reduzirEstoque(itemIds){
 let cart = JSON.parse(localStorage.getItem('bb_cart') || '[]');
 let category = 'Todas';
 let currentUser = JSON.parse(localStorage.getItem('srg_user') || 'null');
-let selectedPayment = 'pix'; // 'pix' ou 'card'
-let selectedInstallments = 1;
+let selectedPayment = 'pix';
 
 function money(n){ return 'R$ ' + Number(n).toFixed(2).replace('.',','); }
 function saveCart(){ localStorage.setItem('bb_cart', JSON.stringify(cart)); }
@@ -423,43 +415,14 @@ function renderCartStep(step){
     const emailVal = currentUser ? currentUser.email : '';
     const addrVal = currentUser ? currentUser.address : '';
     
-    // Opções de pagamento
     const pixSelected = selectedPayment === 'pix' ? 'selected' : '';
     const cardSelected = selectedPayment === 'card' ? 'selected' : '';
     
-    let paymentContent = '';
+    let paymentInfo = '';
     if(selectedPayment === 'pix'){
-      paymentContent = `
-        <div class="alert" style="background:#d4edda;border-left-color:#28a745">
-          ✅ <b>PIX selecionado</b><br>
-          QR Code oficial do Mercado Pago será gerado.<br>
-          Pagamento confirmado em segundos!
-        </div>
-      `;
+      paymentInfo = `<div class="alert" style="background:#d4edda;border-left-color:#28a745">✅ <b>PIX selecionado</b><br>QR Code oficial do Mercado Pago será gerado.<br>Pagamento confirmado em segundos!</div>`;
     } else {
-      // Formuário de cartão
-      const valor = total();
-      let installmentsHtml = '';
-      for(let i = 1; i <= 12; i++){
-        const parcelValue = (valor / i).toFixed(2).replace('.',',');
-        const sel = selectedInstallments === i ? 'selected' : '';
-        const label = i === 1 ? `1x de R$ ${parcelValue} (à vista)` : `${i}x de R$ ${parcelValue} (sem juros)`;
-        installmentsHtml += `<div class="installment-opt ${sel}" onclick="selectInstallments(${i})">${label}</div>`;
-      }
-      
-      paymentContent = `
-        <div class="card-form">
-          <h3 style="color:#713f50;margin-bottom:10px">💳 Dados do Cartão</h3>
-          <input class="input" id="cardNumber" placeholder="Número do cartão (0000 0000 0000 0000)" maxlength="19">
-          <input class="input" id="cardName" placeholder="Nome como está no cartão">
-          <div class="card-row">
-            <input class="input" id="cardExpiry" placeholder="Validade (MM/AA)" maxlength="5">
-            <input class="input" id="cardCVV" placeholder="CVV" maxlength="4">
-          </div>
-          <h4 style="margin:15px 0 10px;color:#713f50">Parcelamento:</h4>
-          <div class="installments">${installmentsHtml}</div>
-        </div>
-      `;
+      paymentInfo = `<div class="alert" style="background:#d4edda;border-left-color:#28a745">💳 <b>Cartão selecionado</b><br>Você será redirecionado para a página segura do Mercado Pago.<br>Lá poderá pagar com cartão de crédito, débito ou boleto.</div>`;
     }
     
     box.innerHTML = `
@@ -478,11 +441,11 @@ function renderCartStep(step){
         </div>
         <div class="payment-opt ${cardSelected}" onclick="selectPayment('card')">
           <span class="icon">💳</span>
-          Cartão
+          Cartão / Boleto
         </div>
       </div>
       
-      ${paymentContent}
+      ${paymentInfo}
       
       <h3 style="color:#713f50;margin:20px 0 10px">👤 Seus dados</h3>
       <input class="input" id="cName" placeholder="Nome completo" value="${nameVal}">
@@ -499,12 +462,6 @@ function renderCartStep(step){
 
 function selectPayment(method){
   selectedPayment = method;
-  selectedInstallments = 1;
-  renderCartStep(2);
-}
-
-function selectInstallments(n){
-  selectedInstallments = n;
   renderCartStep(2);
 }
 
@@ -517,34 +474,26 @@ async function processPayment(){
   const address = document.getElementById('cAddress').value.trim();
   if(!name || !phone || !address){ alert('⚠️ Preencha nome, WhatsApp e endereço!'); return; }
   
-  if(selectedPayment === 'card'){
-    const cardNum = document.getElementById('cardNumber').value.trim();
-    const cardName = document.getElementById('cardName').value.trim();
-    const cardExp = document.getElementById('cardExpiry').value.trim();
-    const cardCVV = document.getElementById('cardCVV').value.trim();
-    if(!cardNum || !cardName || !cardExp || !cardCVV){
-      alert('⚠️ Preencha todos os dados do cartão!');
-      return;
-    }
-  }
-  
   const box = document.getElementById('cartContent');
   box.innerHTML = `<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Processando pagamento...</h2><p>Aguarde um momento</p></div>`;
   
   const orderId = 'BB' + Date.now().toString().slice(-8);
   const valor = total();
   const itemIds = cart.map(i => PRODUCTS[i].id);
+  const mpItems = cart.map(i => ({
+    name: PRODUCTS[i].name,
+    price: PRODUCTS[i].price,
+    quantity: 1
+  }));
   
   try {
-    let response, data;
-    
     if(selectedPayment === 'pix'){
-      // PAGAMENTO VIA PIX
-      response = await fetch(`${API_URL}/api/criar-pix`, {
+      // ===== PAGAMENTO VIA PIX =====
+      const response = await fetch(`${API_URL}/api/criar-pix`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderId, amount: valor, customerName: name, customerEmail: email, description: `Pedido ${orderId} - ${name}` })
       });
-      data = await response.json();
+      const data = await response.json();
       if(!response.ok) throw new Error(data.error || 'Erro ao gerar PIX');
       
       const order = { id: orderId, date: new Date().toISOString(), customer: { name, phone, email, address }, items: cart.map(i => PRODUCTS[i].name), itemIds, total: valor, status: 'Aguardando Pagamento', paymentId: data.paymentId, paymentMethod: 'PIX' };
@@ -569,30 +518,28 @@ async function processPayment(){
       verificarPagamento(orderId, itemIds);
       
     } else {
-      // PAGAMENTO VIA CARTÃO (SIMULADO - EM PRODUÇÃO USARIA API DO MP)
-      // Nota: Para cartão real, precisaria integrar com Mercado Pago Checkout Pro
+      // ===== PAGAMENTO VIA CHECKOUT PRO (CARTÃO/BOLETO) =====
+      const response = await fetch(`${API_URL}/api/criar-preferencia`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId,
+          amount: valor,
+          customerName: name,
+          customerEmail: email,
+          items: mpItems
+        })
+      });
+      const data = await response.json();
+      if(!response.ok) throw new Error(data.error || 'Erro ao criar pagamento');
       
-      const order = { id: orderId, date: new Date().toISOString(), customer: { name, phone, email, address }, items: cart.map(i => PRODUCTS[i].name), itemIds, total: valor, status: 'Pago', paymentMethod: 'Cartão', installments: selectedInstallments, cardLast4: cardNum.slice(-4) };
+      // Salva o pedido como "pendente" antes de redirecionar
+      const order = { id: orderId, date: new Date().toISOString(), customer: { name, phone, email, address }, items: cart.map(i => PRODUCTS[i].name), itemIds, total: valor, status: 'Aguardando Pagamento', paymentId: data.preferenceId, paymentMethod: 'Checkout Pro' };
       const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
       orders.push(order);
       localStorage.setItem('bb_orders', JSON.stringify(orders));
       
-      reduzirEstoque(itemIds);
-      cart = []; saveCart(); updateCartCount();
-      
-      const parcelValue = (valor / selectedInstallments).toFixed(2).replace('.',',');
-      
-      box.innerHTML = `
-        <div class="steps"><div class="step active">1 Carrinho</div><div class="step active">2 Pagamento</div><div class="step active">3 Confirmar</div></div>
-        <div class="success">
-          <div class="icon">✅</div>
-          <h2 style="color:#28a745">Pagamento Aprovado!</h2>
-          <p>Pedido: <b>${orderId}</b></p>
-          <p style="color:#713f50;font-weight:700">💳 Cartão final ${cardNum.slice(-4)}</p>
-          <p>${selectedInstallments}x de R$ ${parcelValue}</p>
-          <p style="color:#713f50;font-size:13px;margin-top:10px">📦 Estoque atualizado automaticamente!</p>
-          <button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Voltar ao catálogo</button>
-        </div>`;
+      // Redireciona para a página de pagamento do Mercado Pago
+      window.location.href = data.initPoint;
     }
     
   } catch (error) {
@@ -627,6 +574,40 @@ async function verificarPagamento(orderId, itemIds){
   }, 5000);
 }
 
+// VERIFICA SE VOLTOU DO MERCADO PAGO (após pagamento com cartão)
+function checkReturnFromMP(){
+  const params = new URLSearchParams(window.location.search);
+  const status = params.get('status');
+  const orderId = params.get('order_id');
+  
+  if(status && orderId){
+    if(status === 'approved'){
+      // Pagamento aprovado!
+      const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+      const idx = orders.findIndex(o => o.id === orderId);
+      if(idx !== -1){
+        orders[idx].status = 'Pago';
+        orders[idx].paidAt = new Date().toISOString();
+        localStorage.setItem('bb_orders', JSON.stringify(orders));
+        
+        // Reduz estoque
+        const itemIds = orders[idx].itemIds || [];
+        reduzirEstoque(itemIds);
+        
+        alert('✅ Pagamento aprovado! Pedido ' + orderId + ' confirmado!');
+      }
+    } else if(status === 'failure'){
+      alert('❌ Pagamento não foi aprovado. Tente novamente.');
+    } else if(status === 'pending'){
+      alert('⏳ Pagamento pendente. Aguarde a confirmação.');
+    }
+    
+    // Limpa a URL
+    window.history.replaceState({}, '', window.location.pathname);
+  }
+}
+
+checkReturnFromMP();
 render();
 </script>
 </body>
