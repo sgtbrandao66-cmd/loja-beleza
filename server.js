@@ -16,72 +16,6 @@ app.get('/', (req, res) => {
   res.json({ status: 'online', message: 'Servidor da Loja funcionando!' });
 });
 
-// ROTA: Criar pagamento PIX
-app.post('/api/criar-pix', async (req, res) => {
-  try {
-    const { orderId, amount, customerName, customerEmail, description } = req.body;
-
-    console.log('Recebendo requisição PIX:', { orderId, amount, customerName });
-
-    if (!MP_ACCESS_TOKEN) {
-      console.error('Token MP não configurado!');
-      return res.status(500).json({ error: 'Token não configurado' });
-    }
-    
-    const amountNum = parseFloat(amount);
-    if (!amountNum || amountNum <= 0) {
-      console.error('Valor inválido:', amount);
-      return res.status(400).json({ error: 'Valor inválido: ' + amount });
-    }
-
-    console.log(`Criando PIX para pedido ${orderId} - Valor: R$ ${amountNum}`);
-
-    const emailValido = (customerEmail && customerEmail.includes('@') && customerEmail.includes('.')) 
-      ? customerEmail 
-      : 'pagamento@bellabruma.com';
-
-    const response = await axios.post(
-      'https://api.mercadopago.com/v1/payments',
-      {
-        transaction_amount: amountNum,
-        description: description || `Pedido ${orderId}`,
-        payment_method_id: 'pix',
-        payer: {
-          email: emailValido,
-          first_name: customerName || 'Cliente',
-        },
-        external_reference: orderId,
-      },
-      {
-        headers: {
-          'Authorization': `Bearer ${MP_ACCESS_TOKEN}`,
-          'Content-Type': 'application/json',
-          'X-Idempotency-Key': orderId
-        }
-      }
-    );
-
-    const payment = response.data;
-    console.log('PIX criado com sucesso:', payment.id);
-
-    res.json({
-      success: true,
-      paymentId: payment.id,
-      status: payment.status,
-      qrCodeBase64: payment.point_of_interaction?.transaction_data?.qr_code_base64,
-      qrCode: payment.point_of_interaction?.transaction_data?.qr_code,
-      externalReference: orderId
-    });
-
-  } catch (error) {
-    console.error('Erro ao criar PIX:', error.response?.data || error.message);
-    res.status(500).json({
-      error: 'Erro ao gerar PIX',
-      details: error.response?.data?.message || error.message
-    });
-  }
-});
-
 // ROTA: Criar preferência de pagamento (Checkout Pro)
 app.post('/api/criar-preferencia', async (req, res) => {
   try {
@@ -101,7 +35,6 @@ app.post('/api/criar-preferencia', async (req, res) => {
       currency_id: 'BRL'
     }));
 
-    // Se não tiver itens detalhados, cria um item genérico
     if (mpItems.length === 0) {
       mpItems.push({
         title: `Pedido ${orderId}`,
@@ -115,6 +48,7 @@ app.post('/api/criar-preferencia', async (req, res) => {
 
     const baseUrl = req.headers.origin || 'https://loja-beleza-te2a.onrender.com';
 
+    // CORREÇÃO: Adiciona payment_methods para habilitar débito e pré-pago
     const response = await axios.post(
       'https://api.mercadopago.com/checkout/preferences',
       {
@@ -131,7 +65,18 @@ app.post('/api/criar-preferencia', async (req, res) => {
         },
         auto_return: 'approved',
         notification_url: `${req.protocol}://${req.get('host')}/api/webhook`,
-        statement_descriptor: 'STUDIO RAYCE GOMES'
+        statement_descriptor: 'STUDIO RAYCE GOMES',
+        // CORREÇÃO: Habilita todas as formas de pagamento incluindo débito e pré-pago
+        payment_methods: {
+          excluded_payment_types: [],
+          installments: 12
+        },
+        // CORREÇÃO: Permite todos os métodos de pagamento
+        additional_info: {
+          shopper: {
+            first_name: customerName || 'Cliente'
+          }
+        }
       },
       {
         headers: {
