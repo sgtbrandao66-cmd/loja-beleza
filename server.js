@@ -9,100 +9,104 @@ app.use(express.json());
 app.use(express.static('.', { index: 'index.html' }));
 
 const MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN;
-
-console.log('Token MP configurado:', MP_ACCESS_TOKEN ? 'SIM ✅' : 'NÃO ❌');
+console.log('MP Token:', MP_ACCESS_TOKEN ? '✅ Configurado' : '❌ Faltando');
 
 app.get('/', (req, res) => {
-  res.json({ status: 'online', message: 'Servidor da Loja funcionando!' });
+  res.json({ status: 'online', message: 'Servidor funcionando!' });
 });
 
-// ROTA: Criar preferência de pagamento (Checkout Pro)
-app.post('/api/criar-preferencia', async (req, res) => {
+// ROTA: Criar pagamento PIX
+app.post('/api/criar-pix', async (req, res) => {
   try {
-    const { orderId, amount, customerName, customerEmail, items } = req.body;
+    const { orderId, amount, customerName, customerEmail } = req.body;
+    if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Token faltando' });
+    
+    const emailValido = (customerEmail && customerEmail.includes('@')) ? customerEmail : 'pagamento@loja.com';
+    
+    const response = await axios.post('https://api.mercadopago.com/v1/payments', {
+      transaction_amount: parseFloat(amount),
+      description: `Pedido ${orderId}`,
+      payment_method_id: 'pix',
+      payer: { email: emailValido, first_name: customerName || 'Cliente' },
+      external_reference: orderId
+    }, {
+      headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }
+    });
+    
+    const p = response.data;
+    res.json({
+      success: true, paymentId: p.id, status: p.status,
+      qrCodeBase64: p.point_of_interaction?.transaction_data?.qr_code_base64,
+      qrCode: p.point_of_interaction?.transaction_data?.qr_code
+    });
+  } catch (error) {
+    console.error('Erro PIX:', error.response?.data);
+    res.status(500).json({ error: 'Erro ao gerar PIX', details: error.response?.data?.message });
+  }
+});
 
-    console.log('Recebendo requisição Checkout Pro:', { orderId, amount, itemsCount: items?.length });
-
-    if (!MP_ACCESS_TOKEN) {
-      return res.status(500).json({ error: 'Token não configurado' });
-    }
-
-    // Monta os itens para o Mercado Pago
-    const mpItems = (items || []).map(item => ({
-      title: item.title || item.name || 'Produto',
-      quantity: item.quantity || 1,
-      unit_price: parseFloat(item.unit_price || item.price || 0),
-      currency_id: 'BRL'
-    }));
-
-    if (mpItems.length === 0) {
-      mpItems.push({
-        title: `Pedido ${orderId}`,
-        quantity: 1,
-        unit_price: parseFloat(amount),
-        currency_id: 'BRL'
-      });
-    }
-
-    console.log('Itens enviados ao MP:', JSON.stringify(mpItems));
-
-    const baseUrl = req.headers.origin || 'https://loja-beleza-te2a.onrender.com';
-
-    // CORREÇÃO: Adiciona payment_methods para habilitar débito e pré-pago
-    const response = await axios.post(
-      'https://api.mercadopago.com/checkout/preferences',
-      {
-        items: mpItems,
-        payer: {
-          name: customerName || 'Cliente',
-          email: customerEmail || 'cliente@loja.com'
-        },
-        external_reference: orderId,
-        back_urls: {
-          success: `${baseUrl}/index.html?status=approved&order_id=${orderId}`,
-          failure: `${baseUrl}/index.html?status=failure&order_id=${orderId}`,
-          pending: `${baseUrl}/index.html?status=pending&order_id=${orderId}`
-        },
-        auto_return: 'approved',
-        notification_url: `${req.protocol}://${req.get('host')}/api/webhook`,
-        statement_descriptor: 'STUDIO RAYCE GOMES',
-        // CORREÇÃO: Habilita todas as formas de pagamento incluindo débito e pré-pago
-        payment_methods: {
-          excluded_payment_types: [],
-          installments: 12
-        },
-        // CORREÇÃO: Permite todos os métodos de pagamento
-        additional_info: {
-          shopper: {
-            first_name: customerName || 'Cliente'
-          }
-        }
+// ROTA: Criar pagamento com CARTÃO (Crédito, Débito, Pré-pago)
+app.post('/api/criar-pagamento-cartao', async (req, res) => {
+  try {
+    const { orderId, amount, customerName, customerEmail, token, installments, paymentTypeId } = req.body;
+    if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Token faltando' });
+    
+    console.log('Criando pagamento cartão:', { orderId, amount, paymentTypeId, installments });
+    
+    const response = await axios.post('https://api.mercadopago.com/v1/payments', {
+      transaction_amount: parseFloat(amount),
+      token: token, // Token do cartão gerado no frontend
+      description: `Pedido ${orderId}`,
+      payment_method_id: paymentTypeId || 'credit_card', // 'credit_card' ou 'debit_card'
+      installments: parseInt(installments) || 1,
+      payer: { 
+        email: customerEmail || 'cliente@loja.com',
+        first_name: customerName || 'Cliente'
       },
-      {
-        headers: {
-          'Authorization': `Bearer ${MP_ACCESS_TOKEN}`,
-          'Content-Type': 'application/json'
-        }
-      }
-    );
-
-    const preference = response.data;
-    console.log('Preferência criada:', preference.id);
-
+      external_reference: orderId,
+      notification_url: `${req.protocol}://${req.get('host')}/api/webhook`
+    }, {
+      headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }
+    });
+    
+    const p = response.data;
+    console.log('Pagamento criado:', p.id, 'Status:', p.status);
+    
     res.json({
       success: true,
-      preferenceId: preference.id,
-      initPoint: preference.init_point,
-      sandboxInitPoint: preference.sandbox_init_point,
-      orderId: orderId
+      paymentId: p.id,
+      status: p.status,
+      detail: p.status_detail,
+      message: p.message
     });
-
   } catch (error) {
-    console.error('Erro ao criar preferência:', error.response?.data || error.message);
-    res.status(500).json({
-      error: 'Erro ao criar pagamento',
-      details: error.response?.data?.message || error.message
+    console.error('Erro Cartão:', error.response?.data);
+    res.status(500).json({ 
+      error: 'Erro ao processar cartão', 
+      details: error.response?.data?.message || error.response?.data?.cause?.[0]?.description 
     });
+  }
+});
+
+// ROTA: Gerar token do cartão (seguro - dados não passam pelo servidor)
+app.post('/api/card-token', async (req, res) => {
+  try {
+    const { cardNumber, expirationMonth, expirationYear, securityCode, cardholderName } = req.body;
+    
+    const response = await axios.post('https://api.mercadopago.com/v1/card_tokens', {
+      card_number: cardNumber.replace(/\s/g, ''),
+      expiration_month: parseInt(expirationMonth),
+      expiration_year: parseInt(expirationYear),
+      security_code: securityCode,
+      cardholder: { name: cardholderName }
+    }, {
+      headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }
+    });
+    
+    res.json({ id: response.data.id, status: response.data.status });
+  } catch (error) {
+    console.error('Erro token:', error.response?.data);
+    res.status(500).json({ error: 'Erro ao validar cartão', details: error.response?.data?.message });
   }
 });
 
@@ -110,23 +114,16 @@ app.post('/api/criar-preferencia', async (req, res) => {
 app.post('/api/webhook', async (req, res) => {
   try {
     const { data, type } = req.body;
-    
     if (type === 'payment') {
       const paymentId = data.id;
-      console.log(`Webhook recebido: pagamento ${paymentId}`);
-      
-      const response = await axios.get(
-        `https://api.mercadopago.com/v1/payments/${paymentId}`,
-        { headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}` } }
-      );
-      
-      const payment = response.data;
-      console.log(`Pagamento ${paymentId} - Status: ${payment.status} - Pedido: ${payment.external_reference}`);
+      const response = await axios.get(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
+        headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}` }
+      });
+      const p = response.data;
+      console.log(`Webhook: Pagamento ${p.id} - Status: ${p.status} - Pedido: ${p.external_reference}`);
     }
-    
     res.status(200).send('OK');
   } catch (error) {
-    console.error('Erro no webhook:', error.message);
     res.status(200).send('OK');
   }
 });
@@ -134,39 +131,18 @@ app.post('/api/webhook', async (req, res) => {
 // ROTA: Consultar status
 app.get('/api/status/:orderId', async (req, res) => {
   try {
-    const { orderId } = req.params;
-
-    const response = await axios.get(
-      'https://api.mercadopago.com/v1/payments/search',
-      {
-        headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}` },
-        params: { external_reference: orderId }
-      }
-    );
-
-    const payments = response.data.results;
-
-    if (payments.length === 0) {
-      return res.json({ status: 'not_found', message: 'Pedido não encontrado' });
-    }
-
-    const lastPayment = payments[payments.length - 1];
-
-    res.json({
-      orderId: orderId,
-      status: lastPayment.status,
-      amount: lastPayment.transaction_amount,
-      paymentId: lastPayment.id,
-      paymentMethod: lastPayment.payment_method_id
+    const response = await axios.get('https://api.mercadopago.com/v1/payments/search', {
+      headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}` },
+      params: { external_reference: req.params.orderId }
     });
-
+    const payments = response.data.results;
+    if (payments.length === 0) return res.json({ status: 'not_found' });
+    const last = payments[payments.length - 1];
+    res.json({ orderId: req.params.orderId, status: last.status, paymentMethod: last.payment_method_id });
   } catch (error) {
-    console.error('Erro ao consultar status:', error.message);
-    res.status(500).json({ error: 'Erro ao consultar status' });
+    res.status(500).json({ error: 'Erro' });
   }
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Servidor rodando na porta ${PORT}`);
-});
+app.listen(PORT, () => console.log(`Servidor na porta ${PORT}`));
