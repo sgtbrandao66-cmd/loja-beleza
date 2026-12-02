@@ -31,6 +31,7 @@ nav a:hover{color:#713f50}
 .name{font-weight:700;font-size:15px;margin:8px 0;line-height:1.4;min-height:42px}
 .price{font-size:22px;color:#713f50;font-weight:800;margin:10px 0}
 .stock{font-size:12px;color:#777;margin-bottom:12px}
+.stock-low{color:#dc3545;font-weight:700}
 .add{background:#713f50;color:#fff;border:0;padding:11px;width:100%;border-radius:25px;cursor:pointer;font-weight:700}
 .add:hover{background:#5a3240}
 .add:disabled{opacity:.4;cursor:not-allowed}
@@ -95,7 +96,6 @@ nav a:hover{color:#713f50}
 </div>
 
 <script>
-// ⚙️ URL DO SERVIDOR - TROQUE PELA SUA URL DO RENDER
 const API_URL = 'https://loja-beleza-te2a.onrender.com';
 
 const PRODUCTS = [
@@ -123,6 +123,29 @@ const PRODUCTS = [
 {"id":22,"cat":"Maquiagem","name":"Base líquida matte Febella","price":29.99,"stock":1,"emoji":"💄"}
 ];
 
+// Carregar estoque salvo (se existir)
+const savedStock = JSON.parse(localStorage.getItem('bb_stock') || 'null');
+if(savedStock){
+  PRODUCTS.forEach(p => {
+    if(savedStock[p.id] !== undefined) p.stock = savedStock[p.id];
+  });
+}
+
+function saveStock(){
+  const stock = {};
+  PRODUCTS.forEach(p => stock[p.id] = p.stock);
+  localStorage.setItem('bb_stock', JSON.stringify(stock));
+}
+
+function reduzirEstoque(itemIds){
+  itemIds.forEach(id => {
+    const p = PRODUCTS.find(prod => prod.id === id);
+    if(p && p.stock > 0) p.stock--;
+  });
+  saveStock();
+  render();
+}
+
 let cart = JSON.parse(localStorage.getItem('bb_cart') || '[]');
 let category = 'Todas';
 
@@ -139,20 +162,22 @@ function render(){
   const arr = PRODUCTS.filter(p =>
     (category==='Todas' || p.cat===category) && p.name.toLowerCase().includes(q)
   );
-  document.getElementById('grid').innerHTML = arr.length ? arr.map(p => `
+  document.getElementById('grid').innerHTML = arr.length ? arr.map(p => {
+    const stockClass = p.stock <= 1 ? 'stock-low' : '';
+    return `
     <div class="card">
       <div class="img">${p.emoji}</div>
       <div class="info">
         <div class="cat">${p.cat}</div>
         <div class="name">${p.name}</div>
         <div class="price">${money(p.price)}</div>
-        <div class="stock">${p.stock > 0 ? '✓ Em estoque ('+p.stock+')' : '✗ Esgotado'}</div>
+        <div class="stock ${stockClass}">${p.stock > 0 ? (p.stock <= 1 ? '⚠️ Último!' : '✓ Em estoque ('+p.stock+')') : '✗ Esgotado'}</div>
         <button class="add" onclick="addToCart(${p.id})" ${p.stock<1?'disabled':''}>
           ${p.stock<1 ? 'Esgotado' : 'Adicionar ao carrinho'}
         </button>
       </div>
     </div>
-  `).join('') : '<p style="text-align:center;padding:40px;color:#999;grid-column:1/-1">Nenhum produto encontrado.</p>';
+  `}).join('') : '<p style="text-align:center;padding:40px;color:#999;grid-column:1/-1">Nenhum produto encontrado.</p>';
   updateCartCount();
 }
 
@@ -161,6 +186,11 @@ function filterCat(c){ category = c; render(); }
 function addToCart(id){
   const idx = PRODUCTS.findIndex(p => p.id === id);
   if(idx === -1) return;
+  const quantidadeNoCarrinho = cart.filter(i => i === idx).length;
+  if(quantidadeNoCarrinho >= PRODUCTS[idx].stock){
+    alert('⚠️ Estoque insuficiente! Disponível: ' + PRODUCTS[idx].stock);
+    return;
+  }
   cart.push(idx);
   saveCart();
   updateCartCount();
@@ -252,6 +282,7 @@ async function gerarPix(){
   `;
   const orderId = 'BB' + Date.now().toString().slice(-8);
   const valor = total();
+  const itemIds = cart.map(i => PRODUCTS[i].id);
   try {
     const response = await fetch(`${API_URL}/api/criar-pix`, {
       method: 'POST',
@@ -260,7 +291,7 @@ async function gerarPix(){
         orderId: orderId,
         amount: valor,
         customerName: name,
-        customerEmail: email || 'cliente@loja.com',
+        customerEmail: email,
         description: `Pedido ${orderId} - ${name}`
       })
     });
@@ -273,6 +304,7 @@ async function gerarPix(){
       date: new Date().toISOString(),
       customer: { name, phone, email, address },
       items: cart.map(i => PRODUCTS[i].name),
+      itemIds: itemIds,
       total: valor,
       status: 'Aguardando Pagamento',
       paymentId: data.paymentId
@@ -312,14 +344,13 @@ async function gerarPix(){
         <button class="btn-secondary" onclick="closeCart()">Fechar</button>
       </div>
     `;
-    verificarPagamento(orderId);
+    verificarPagamento(orderId, itemIds);
   } catch (error) {
     box.innerHTML = `
       <div class="success">
         <div class="icon">❌</div>
         <h2 style="color:#dc3545">Erro ao gerar PIX</h2>
         <p>${error.message}</p>
-        <p style="color:#777;font-size:13px">Verifique se o servidor está rodando em: ${API_URL}</p>
         <button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button>
       </div>
     `;
@@ -341,7 +372,7 @@ function copiarPix(){
   });
 }
 
-async function verificarPagamento(orderId){
+async function verificarPagamento(orderId, itemIds){
   let tentativas = 0;
   const maxTentativas = 60;
   const interval = setInterval(async () => {
@@ -358,6 +389,7 @@ async function verificarPagamento(orderId){
           orders[idx].paidAt = new Date().toISOString();
           localStorage.setItem('bb_orders', JSON.stringify(orders));
         }
+        reduzirEstoque(itemIds);
         cart = [];
         saveCart();
         updateCartCount();
@@ -367,7 +399,7 @@ async function verificarPagamento(orderId){
             <div class="icon">✅</div>
             <h2 style="color:#28a745">Pagamento Confirmado!</h2>
             <p>Seu pedido <b>${orderId}</b> foi confirmado.</p>
-            <p>Em breve entraremos em contato para organizar a entrega.</p>
+            <p style="color:#713f50;font-size:13px;margin-top:10px">📦 Estoque atualizado automaticamente!</p>
             <button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Voltar ao catálogo</button>
           </div>
         `;
