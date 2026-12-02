@@ -200,7 +200,6 @@ function saveUsers(u){ localStorage.setItem('srg_users', JSON.stringify(u)); }
 function renderAuthArea(){
   const area = document.getElementById('authArea');
   if(currentUser){
-    // CORREÇÃO: onclick chama openAuth sem fechar o modal automaticamente
     area.innerHTML = `<div class="user-badge" onclick="event.stopPropagation(); openAuth('profile')">👤 ${currentUser.name.split(' ')[0]}</div>`;
   } else {
     area.innerHTML = `<button class="login-btn" onclick="openAuth('login')">Entrar / Cadastrar</button>`;
@@ -268,7 +267,7 @@ function renderProfile(){
           <div class="order-item">
             <div style="display:flex;justify-content:space-between;margin-bottom:8px">
               <b>${o.id}</b>
-              <span style="color:${o.status==='Pago'?'#28a745':'#f0b500'}">${o.status}</span>
+              <span style="color:${o.status==='Pago'?'#28a745':o.status==='Pendente'?'#f0b500':'#dc3545'}">${o.status}</span>
             </div>
             <div style="font-size:13px;color:#555">
               💰 ${money(o.total)} • 📅 ${new Date(o.date).toLocaleString('pt-BR')}<br>
@@ -415,8 +414,6 @@ function renderCartStep(step){
     
     const valorCorreto = total();
     
-    // CORREÇÃO: Agora só tem UMA opção de pagamento (Mercado Pago)
-    // que inclui PIX, Cartão Crédito, Débito, Boleto e Pré-pago
     box.innerHTML = `
       <div class="steps">
         <div class="step active">1 Carrinho</div>
@@ -466,7 +463,6 @@ async function processPayment(){
   const valor = total();
   const itemIds = cart.map(i => PRODUCTS[i].id);
   
-  // Monta os itens corretamente para o Mercado Pago
   const mpItems = cart.map(i => ({
     title: PRODUCTS[i].name,
     quantity: 1,
@@ -477,7 +473,6 @@ async function processPayment(){
   console.log('Enviando pagamento:', { orderId, valor, items: mpItems.length });
   
   try {
-    // ===== PAGAMENTO VIA CHECKOUT PRO (PIX + CARTÃO + BOLETO) =====
     const response = await fetch(`${API_URL}/api/criar-preferencia`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -491,7 +486,7 @@ async function processPayment(){
     const data = await response.json();
     if(!response.ok) throw new Error(data.error || 'Erro ao criar pagamento');
     
-    // Salva o pedido como "pendente" antes de redirecionar
+    // Salva o pedido como "Pendente" (NÃO como "Pago")
     const order = { 
       id: orderId, 
       date: new Date().toISOString(), 
@@ -499,7 +494,7 @@ async function processPayment(){
       items: cart.map(i => PRODUCTS[i].name), 
       itemIds, 
       total: valor, 
-      status: 'Aguardando Pagamento', 
+      status: 'Pendente', 
       paymentId: data.preferenceId, 
       paymentMethod: 'Checkout Pro' 
     };
@@ -507,7 +502,6 @@ async function processPayment(){
     orders.push(order);
     localStorage.setItem('bb_orders', JSON.stringify(orders));
     
-    // Redireciona para a página de pagamento do Mercado Pago
     window.location.href = data.initPoint;
     
   } catch (error) {
@@ -517,15 +511,19 @@ async function processPayment(){
 }
 
 // VERIFICA SE VOLTOU DO MERCADO PAGO
+// CORREÇÃO: Só marca como "Pago" se status === 'approved'
+// Se voltar sem pagar (pending/failure), mantém como "Pendente"
 function checkReturnFromMP(){
   const params = new URLSearchParams(window.location.search);
   const status = params.get('status');
   const orderId = params.get('order_id');
   
   if(status && orderId){
+    const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+    const idx = orders.findIndex(o => o.id === orderId);
+    
     if(status === 'approved'){
-      const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
-      const idx = orders.findIndex(o => o.id === orderId);
+      // Pagamento aprovado → marca como Pago
       if(idx !== -1){
         orders[idx].status = 'Pago';
         orders[idx].paidAt = new Date().toISOString();
@@ -533,13 +531,24 @@ function checkReturnFromMP(){
         const itemIds = orders[idx].itemIds || [];
         reduzirEstoque(itemIds);
         cart = []; saveCart(); updateCartCount();
-        alert('✅ Pagamento aprovado! Pedido ' + orderId + ' confirmado!');
       }
+      alert('✅ Pagamento aprovado! Pedido ' + orderId + ' confirmado!');
     } else if(status === 'failure'){
+      // Pagamento falhou → mantém como Pendente ou marca como Cancelado
+      if(idx !== -1){
+        orders[idx].status = 'Cancelado';
+        localStorage.setItem('bb_orders', JSON.stringify(orders));
+      }
       alert('❌ Pagamento não foi aprovado. Tente novamente.');
     } else if(status === 'pending'){
-      alert('⏳ Pagamento pendente. Aguarde a confirmação.');
+      // CORREÇÃO: Volta sem pagar → mantém como Pendente (NÃO confirma)
+      if(idx !== -1){
+        orders[idx].status = 'Pendente';
+        localStorage.setItem('bb_orders', JSON.stringify(orders));
+      }
+      alert('⏳ Pagamento pendente. Você pode finalizar depois pelo painel de pedidos.');
     }
+    
     window.history.replaceState({}, '', window.location.pathname);
   }
 }
