@@ -481,9 +481,10 @@ async function processPayment(){
   const valor = total();
   const itemIds = cart.map(i => PRODUCTS[i].id);
   const mpItems = cart.map(i => ({
-    name: PRODUCTS[i].name,
-    price: PRODUCTS[i].price,
-    quantity: 1
+    title: PRODUCTS[i].name,
+    quantity: 1,
+    unit_price: PRODUCTS[i].price,
+    currency_id: 'BRL'
   }));
   
   try {
@@ -546,3 +547,63 @@ async function processPayment(){
     box.innerHTML = `<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro no pagamento</h2><p>${error.message}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
   }
 }
+
+function copiarPix(){
+  const code = document.getElementById('pixCodeText').textContent;
+  navigator.clipboard.writeText(code).then(() => alert('✅ Código PIX copiado!')).catch(() => {
+    const ta = document.createElement('textarea'); ta.value = code; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); alert('✅ Código PIX copiado!');
+  });
+}
+
+async function verificarPagamento(orderId, itemIds){
+  let tentativas = 0;
+  const interval = setInterval(async () => {
+    tentativas++;
+    try {
+      const response = await fetch(`${API_URL}/api/status/${orderId}`);
+      const data = await response.json();
+      if(data.status === 'approved'){
+        clearInterval(interval);
+        const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+        const idx = orders.findIndex(o => o.id === orderId);
+        if(idx !== -1){ orders[idx].status = 'Pago'; orders[idx].paidAt = new Date().toISOString(); localStorage.setItem('bb_orders', JSON.stringify(orders)); }
+        reduzirEstoque(itemIds);
+        cart = []; saveCart(); updateCartCount();
+        document.getElementById('cartContent').innerHTML = `<div class="success"><div class="icon">✅</div><h2 style="color:#28a745">Pagamento Confirmado!</h2><p>Seu pedido <b>${orderId}</b> foi confirmado.</p><p style="color:#713f50;font-size:13px;margin-top:10px">📦 Estoque atualizado automaticamente!</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Voltar ao catálogo</button></div>`;
+      } else if(tentativas >= 60) clearInterval(interval);
+    } catch (error) { console.error('Erro ao verificar:', error); }
+  }, 5000);
+}
+
+// VERIFICA SE VOLTOU DO MERCADO PAGO (após pagamento com cartão)
+function checkReturnFromMP(){
+  const params = new URLSearchParams(window.location.search);
+  const status = params.get('status');
+  const orderId = params.get('order_id');
+  
+  if(status && orderId){
+    if(status === 'approved'){
+      const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+      const idx = orders.findIndex(o => o.id === orderId);
+      if(idx !== -1){
+        orders[idx].status = 'Pago';
+        orders[idx].paidAt = new Date().toISOString();
+        localStorage.setItem('bb_orders', JSON.stringify(orders));
+        const itemIds = orders[idx].itemIds || [];
+        reduzirEstoque(itemIds);
+        alert('✅ Pagamento aprovado! Pedido ' + orderId + ' confirmado!');
+      }
+    } else if(status === 'failure'){
+      alert('❌ Pagamento não foi aprovado. Tente novamente.');
+    } else if(status === 'pending'){
+      alert('⏳ Pagamento pendente. Aguarde a confirmação.');
+    }
+    window.history.replaceState({}, '', window.location.pathname);
+  }
+}
+
+checkReturnFromMP();
+render();
+</script>
+</body>
+</html>
