@@ -13,10 +13,12 @@ header{background:#fff;padding:18px 5%;display:flex;justify-content:space-betwee
 .logo-text{display:flex;flex-direction:column;line-height:1}
 .logo-main{font-family:Georgia,serif;font-size:26px;font-weight:700;color:#713f50}
 .logo-sub{font-family:Georgia,serif;font-size:11px;color:#bd7892;letter-spacing:5px;margin-top:2px;opacity:0.7}
-nav{display:flex;gap:20px}
+nav{display:flex;gap:20px;align-items:center}
 nav a{color:#2b2521;text-decoration:none;font-size:14px;font-weight:600;cursor:pointer}
 nav a:hover{color:#713f50}
 .cart-btn{background:#713f50;color:#fff;border:0;padding:10px 18px;border-radius:25px;cursor:pointer;font-weight:700}
+.login-btn{background:#fff;color:#713f50;border:2px solid #713f50;padding:8px 16px;border-radius:25px;cursor:pointer;font-weight:700;font-size:13px}
+.user-badge{background:#713f50;color:#fff;padding:8px 16px;border-radius:25px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:8px}
 .wrap{max-width:1200px;margin:0 auto;padding:30px 20px}
 .hero{background:linear-gradient(135deg,#f7e8ee,#faf7f5);padding:50px 30px;border-radius:20px;text-align:center;margin-bottom:30px}
 .hero h1{font-family:Georgia,serif;font-size:42px;color:#713f50;margin-bottom:10px}
@@ -60,6 +62,11 @@ nav a:hover{color:#713f50}
 .alert{background:#fff3cd;border-left:4px solid #f0b500;padding:12px;border-radius:8px;margin:15px 0;font-size:13px;text-align:left}
 .loading{display:inline-block;width:30px;height:30px;border:3px solid #713f50;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+.auth-tabs{display:flex;gap:10px;margin-bottom:20px}
+.auth-tab{flex:1;padding:12px;text-align:center;background:#f0e8e5;border-radius:10px;cursor:pointer;font-weight:700;color:#713f50}
+.auth-tab.active{background:#713f50;color:#fff}
+.order-history{margin-top:20px}
+.order-item{background:#faf7f5;padding:15px;border-radius:10px;margin:10px 0}
 @media(max-width:700px){.hero h1{font-size:28px}nav{display:none}}
 </style>
 </head>
@@ -87,6 +94,7 @@ nav a:hover{color:#713f50}
 <a onclick="filterCat('Corpo e Perfumaria')">Corpo & Banho</a>
 <a onclick="filterCat('Cuidados Pessoais')">Skincare</a>
 <a onclick="filterCat('Maquiagem')">Maquiagem</a>
+<span id="authArea"></span>
 </nav>
 <button class="cart-btn" onclick="openCart()">🛒 <span id="cartCount">0</span></button>
 </header>
@@ -104,10 +112,23 @@ nav a:hover{color:#713f50}
 
 <div class="cartbar" onclick="openCart()">🛒 <span id="cartCount2">0</span> itens</div>
 
+<!-- MODAL DO CARRINHO -->
 <div class="modal" id="cartModal">
 <div class="box">
 <button class="close" onclick="closeCart()">×</button>
 <div id="cartContent"></div>
+</div>
+</div>
+
+<!-- MODAL DE LOGIN/CADASTRO -->
+<div class="modal" id="authModal">
+<div class="box">
+<button class="close" onclick="closeAuth()">×</button>
+<div class="auth-tabs">
+<div class="auth-tab active" id="tabLogin" onclick="showAuthTab('login')">Entrar</div>
+<div class="auth-tab" id="tabRegister" onclick="showAuthTab('register')">Cadastrar</div>
+</div>
+<div id="authContent"></div>
 </div>
 </div>
 
@@ -140,15 +161,11 @@ const DEFAULT_PRODUCTS = [
 {"id":22,"cat":"Maquiagem","name":"Base líquida matte Febella","price":29.99,"stock":1,"img":"","emoji":"💄"}
 ];
 
-// CARREGAR PRODUTOS DO ADMIN (SE EXISTIREM)
 let PRODUCTS = JSON.parse(localStorage.getItem('srg_products')) || DEFAULT_PRODUCTS;
 
-// SINCRONIZAR ESTOQUE LOCAL COM PRODUTOS DO ADMIN
 const savedStock = JSON.parse(localStorage.getItem('bb_stock') || 'null');
 if(savedStock){
-  PRODUCTS.forEach(p => {
-    if(savedStock[p.id] !== undefined) p.stock = savedStock[p.id];
-  });
+  PRODUCTS.forEach(p => { if(savedStock[p.id] !== undefined) p.stock = savedStock[p.id]; });
 }
 
 function saveStock(){
@@ -168,11 +185,161 @@ function reduzirEstoque(itemIds){
 
 let cart = JSON.parse(localStorage.getItem('bb_cart') || '[]');
 let category = 'Todas';
+let currentUser = JSON.parse(localStorage.getItem('srg_user') || 'null');
 
 function money(n){ return 'R$ ' + Number(n).toFixed(2).replace('.',','); }
 function saveCart(){ localStorage.setItem('bb_cart', JSON.stringify(cart)); }
 function total(){ return cart.reduce((s,i) => s + PRODUCTS[i].price, 0); }
 
+// ============================================
+// 🔐 SISTEMA DE AUTENTICAÇÃO
+// ============================================
+function getUsers(){ return JSON.parse(localStorage.getItem('srg_users') || '[]'); }
+function saveUsers(u){ localStorage.setItem('srg_users', JSON.stringify(u)); }
+
+function renderAuthArea(){
+  const area = document.getElementById('authArea');
+  if(currentUser){
+    area.innerHTML = `<div class="user-badge" onclick="openAuth('profile')">👤 ${currentUser.name.split(' ')[0]}</div>`;
+  } else {
+    area.innerHTML = `<button class="login-btn" onclick="openAuth('login')">Entrar / Cadastrar</button>`;
+  }
+}
+
+function openAuth(tab){
+  document.getElementById('authModal').classList.add('show');
+  showAuthTab(tab || 'login');
+}
+
+function closeAuth(){ document.getElementById('authModal').classList.remove('show'); }
+
+function showAuthTab(tab){
+  document.getElementById('tabLogin').classList.toggle('active', tab==='login');
+  document.getElementById('tabRegister').classList.toggle('active', tab==='register');
+  
+  const content = document.getElementById('authContent');
+  
+  if(tab === 'login'){
+    content.innerHTML = `
+      <h2 style="color:#713f50;margin-bottom:15px">Entrar na sua conta</h2>
+      <input class="input" id="loginEmail" placeholder="E-mail" type="email">
+      <input class="input" id="loginPassword" placeholder="Senha" type="password">
+      <button class="btn-primary" style="width:100%;margin-top:10px" onclick="doLogin()">Entrar</button>
+      <p style="text-align:center;margin-top:15px;color:#777;font-size:13px">Não tem conta? <a href="#" onclick="showAuthTab('register')" style="color:#713f50">Cadastre-se</a></p>
+    `;
+  } else if(tab === 'register'){
+    content.innerHTML = `
+      <h2 style="color:#713f50;margin-bottom:15px">Criar nova conta</h2>
+      <input class="input" id="regName" placeholder="Nome completo">
+      <input class="input" id="regEmail" placeholder="E-mail" type="email">
+      <input class="input" id="regPhone" placeholder="WhatsApp (11) 99999-9999">
+      <input class="input" id="regAddress" placeholder="Endereço completo">
+      <input class="input" id="regPassword" placeholder="Crie uma senha" type="password">
+      <button class="btn-primary" style="width:100%;margin-top:10px" onclick="doRegister()">Cadastrar</button>
+      <p style="text-align:center;margin-top:15px;color:#777;font-size:13px">Já tem conta? <a href="#" onclick="showAuthTab('login')" style="color:#713f50">Entrar</a></p>
+    `;
+  } else if(tab === 'profile'){
+    const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]').filter(o => o.customer.email === currentUser.email);
+    content.innerHTML = `
+      <h2 style="color:#713f50;margin-bottom:15px">👤 Minha Conta</h2>
+      <div style="background:#faf7f5;padding:15px;border-radius:10px;margin-bottom:20px">
+        <p><b>Nome:</b> ${currentUser.name}</p>
+        <p><b>Email:</b> ${currentUser.email}</p>
+        <p><b>WhatsApp:</b> ${currentUser.phone}</p>
+        <p><b>Endereço:</b> ${currentUser.address}</p>
+      </div>
+      <h3 style="color:#713f50;margin-bottom:10px">📦 Meus Pedidos (${orders.length})</h3>
+      <div class="order-history">
+        ${orders.length === 0 ? '<p style="color:#999;text-align:center;padding:20px">Nenhum pedido ainda</p>' : 
+          orders.slice().reverse().map(o => `
+            <div class="order-item">
+              <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+                <b>${o.id}</b>
+                <span style="color:${o.status==='Pago'?'#28a745':'#f0b500'}">${o.status}</span>
+              </div>
+              <div style="font-size:13px;color:#555">
+                💰 ${money(o.total)} • 📅 ${new Date(o.date).toLocaleString('pt-BR')}<br>
+                🛍️ ${o.items.join(', ')}
+              </div>
+            </div>
+          `).join('')
+        }
+      </div>
+      <button class="btn-danger" style="width:100%;margin-top:20px;background:#dc3545;color:#fff;border:0;padding:12px;border-radius:25px;cursor:pointer;font-weight:700" onclick="doLogout()">Sair da conta</button>
+    `;
+  }
+}
+
+function doRegister(){
+  const name = document.getElementById('regName').value.trim();
+  const email = document.getElementById('regEmail').value.trim().toLowerCase();
+  const phone = document.getElementById('regPhone').value.trim();
+  const address = document.getElementById('regAddress').value.trim();
+  const password = document.getElementById('regPassword').value;
+  
+  if(!name || !email || !phone || !address || !password){
+    alert('⚠️ Preencha todos os campos!');
+    return;
+  }
+  if(!email.includes('@')){
+    alert('⚠️ Email inválido!');
+    return;
+  }
+  
+  const users = getUsers();
+  if(users.find(u => u.email === email)){
+    alert('⚠️ Este email já está cadastrado!');
+    return;
+  }
+  
+  const newUser = { name, email, phone, address, password };
+  users.push(newUser);
+  saveUsers(users);
+  
+  currentUser = newUser;
+  localStorage.setItem('srg_user', JSON.stringify(currentUser));
+  
+  renderAuthArea();
+  closeAuth();
+  alert('✅ Conta criada com sucesso! Bem-vindo(a), ' + name.split(' ')[0] + '!');
+}
+
+function doLogin(){
+  const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+  const password = document.getElementById('loginPassword').value;
+  
+  if(!email || !password){
+    alert('⚠️ Preencha email e senha!');
+    return;
+  }
+  
+  const users = getUsers();
+  const user = users.find(u => u.email === email && u.password === password);
+  
+  if(!user){
+    alert('❌ Email ou senha incorretos!');
+    return;
+  }
+  
+  currentUser = user;
+  localStorage.setItem('srg_user', JSON.stringify(currentUser));
+  
+  renderAuthArea();
+  closeAuth();
+  alert('✅ Login realizado! Bem-vindo(a) de volta, ' + user.name.split(' ')[0] + '!');
+}
+
+function doLogout(){
+  currentUser = null;
+  localStorage.removeItem('srg_user');
+  renderAuthArea();
+  closeAuth();
+  alert('👋 Você saiu da conta.');
+}
+
+// ============================================
+// 🛒 RENDERIZAÇÃO DA LOJA
+// ============================================
 function render(){
   const q = document.getElementById('search').value.toLowerCase();
   const cats = ['Todas', ...new Set(PRODUCTS.map(p => p.cat))];
@@ -184,39 +351,28 @@ function render(){
   );
   document.getElementById('grid').innerHTML = arr.length ? arr.map(p => {
     const stockClass = p.stock <= 1 ? 'stock-low' : '';
-    
-    // LÓGICA DE IMAGEM CORRIGIDA
     let imgHtml = '';
     let emojiHtml = '';
-    
     if(p.img && p.img.trim() !== ''){
-      // Tem URL de imagem válida
       imgHtml = `<img src="${p.img}" alt="${p.name}" onerror="this.style.display='none'; this.nextElementSibling.style.display='grid';">`;
       emojiHtml = `<span style="display:none">${p.emoji || '📦'}</span>`;
     } else {
-      // Sem imagem, mostra emoji
-      imgHtml = '';
       emojiHtml = `<span>${p.emoji || '📦'}</span>`;
     }
-    
     return `
     <div class="card">
-      <div class="img-container">
-        ${imgHtml}
-        ${emojiHtml}
-      </div>
+      <div class="img-container">${imgHtml}${emojiHtml}</div>
       <div class="info">
         <div class="cat">${p.cat}</div>
         <div class="name">${p.name}</div>
         <div class="price">${money(p.price)}</div>
         <div class="stock ${stockClass}">${p.stock > 0 ? (p.stock <= 1 ? '⚠️ Último!' : '✓ Em estoque ('+p.stock+')') : '✗ Esgotado'}</div>
-        <button class="add" onclick="addToCart(${p.id})" ${p.stock<1?'disabled':''}>
-          ${p.stock<1 ? 'Esgotado' : 'Adicionar ao carrinho'}
-        </button>
+        <button class="add" onclick="addToCart(${p.id})" ${p.stock<1?'disabled':''}>${p.stock<1 ? 'Esgotado' : 'Adicionar ao carrinho'}</button>
       </div>
-    </div>
-  `}).join('') : '<p style="text-align:center;padding:40px;color:#999;grid-column:1/-1">Nenhum produto encontrado.</p>';
+    </div>`;
+  }).join('') : '<p style="text-align:center;padding:40px;color:#999;grid-column:1/-1">Nenhum produto encontrado.</p>';
   updateCartCount();
+  renderAuthArea();
 }
 
 function filterCat(c){ category = c; render(); }
@@ -224,8 +380,8 @@ function filterCat(c){ category = c; render(); }
 function addToCart(id){
   const idx = PRODUCTS.findIndex(p => p.id === id);
   if(idx === -1) return;
-  const quantidadeNoCarrinho = cart.filter(i => i === idx).length;
-  if(quantidadeNoCarrinho >= PRODUCTS[idx].stock){
+  const qty = cart.filter(i => i === idx).length;
+  if(qty >= PRODUCTS[idx].stock){
     alert('⚠️ Estoque insuficiente! Disponível: ' + PRODUCTS[idx].stock);
     return;
   }
@@ -233,10 +389,10 @@ function addToCart(id){
   saveCart();
   updateCartCount();
   const btn = event.target;
-  const original = btn.textContent;
+  const orig = btn.textContent;
   btn.textContent = '✓ Adicionado!';
   btn.style.background = '#28a745';
-  setTimeout(() => { btn.textContent = original; btn.style.background = ''; }, 1000);
+  setTimeout(() => { btn.textContent = orig; btn.style.background = ''; }, 1000);
 }
 
 function updateCartCount(){
@@ -255,25 +411,22 @@ function renderCartStep(step){
       ${cart.length === 0 ? '<p style="padding:20px;text-align:center;color:#999">Carrinho vazio</p>' :
         cart.map((idx, n) => `
           <div class="item-row">
-            <div>
-              <div style="font-weight:700">${PRODUCTS[idx].name}</div>
-              <div style="font-size:12px;color:#777">${PRODUCTS[idx].cat}</div>
-            </div>
-            <div style="display:flex;align-items:center;gap:10px">
-              <b>${money(PRODUCTS[idx].price)}</b>
-              <button onclick="removeFromCart(${n})" style="background:#dc3545;color:#fff;border:0;padding:5px 10px;border-radius:15px;cursor:pointer">×</button>
-            </div>
-          </div>
-        `).join('')
+            <div><div style="font-weight:700">${PRODUCTS[idx].name}</div><div style="font-size:12px;color:#777">${PRODUCTS[idx].cat}</div></div>
+            <div style="display:flex;align-items:center;gap:10px"><b>${money(PRODUCTS[idx].price)}</b><button onclick="removeFromCart(${n})" style="background:#dc3545;color:#fff;border:0;padding:5px 10px;border-radius:15px;cursor:pointer">×</button></div>
+          </div>`).join('')
       }
       ${cart.length > 0 ? `<div class="total">Total: ${money(total())}</div>` : ''}
       <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
         <button class="btn-secondary" onclick="closeCart()">Continuar</button>
         ${cart.length > 0 ? `<button class="btn-primary" onclick="renderCartStep(2)">Finalizar</button>` : ''}
-      </div>
-    `;
-  }
-  else if(step === 2){
+      </div>`;
+  } else if(step === 2){
+    // Se estiver logado, preenche automaticamente
+    const nameVal = currentUser ? currentUser.name : '';
+    const phoneVal = currentUser ? currentUser.phone : '';
+    const emailVal = currentUser ? currentUser.email : '';
+    const addrVal = currentUser ? currentUser.address : '';
+    
     box.innerHTML = `
       <div class="steps">
         <div class="step active">1 Carrinho</div>
@@ -281,87 +434,51 @@ function renderCartStep(step){
         <div class="step">3 PIX</div>
       </div>
       <h2 style="color:#713f50;margin-bottom:15px">👤 Seus dados</h2>
-      <input class="input" id="cName" placeholder="Nome completo">
-      <input class="input" id="cPhone" placeholder="WhatsApp (11) 99999-9999">
-      <input class="input" id="cEmail" placeholder="E-mail" type="email">
-      <input class="input" id="cAddress" placeholder="Endereço completo">
+      ${currentUser ? '<div class="alert" style="background:#d4edda;border-left-color:#28a745">✅ Logado como <b>'+currentUser.name+'</b>. Dados preenchidos automaticamente!</div>' : ''}
+      <input class="input" id="cName" placeholder="Nome completo" value="${nameVal}">
+      <input class="input" id="cPhone" placeholder="WhatsApp (11) 99999-9999" value="${phoneVal}">
+      <input class="input" id="cEmail" placeholder="E-mail" type="email" value="${emailVal}">
+      <input class="input" id="cAddress" placeholder="Endereço completo" value="${addrVal}">
       <div class="alert">💡 Pagamento automático via Mercado Pago. QR Code oficial será gerado.</div>
       <div style="display:flex;gap:10px;justify-content:space-between;margin-top:20px">
         <button class="btn-secondary" onclick="renderCartStep(1)">Voltar</button>
         <button class="btn-primary" onclick="gerarPix()">Gerar PIX</button>
-      </div>
-    `;
+      </div>`;
   }
 }
 
-function removeFromCart(n){
-  cart.splice(n, 1);
-  saveCart();
-  updateCartCount();
-  renderCartStep(1);
-}
+function removeFromCart(n){ cart.splice(n, 1); saveCart(); updateCartCount(); renderCartStep(1); }
 
 async function gerarPix(){
   const name = document.getElementById('cName').value.trim();
   const phone = document.getElementById('cPhone').value.trim();
   const email = document.getElementById('cEmail').value.trim();
   const address = document.getElementById('cAddress').value.trim();
-  if(!name || !phone || !address){
-    alert('⚠️ Preencha nome, WhatsApp e endereço!');
-    return;
-  }
+  if(!name || !phone || !address){ alert('⚠️ Preencha nome, WhatsApp e endereço!'); return; }
+  
   const box = document.getElementById('cartContent');
-  box.innerHTML = `
-    <div class="success">
-      <div class="loading"></div>
-      <h2 style="color:#713f50;margin-top:20px">Gerando seu PIX...</h2>
-      <p>Aguarde um momento</p>
-    </div>
-  `;
+  box.innerHTML = `<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Gerando seu PIX...</h2><p>Aguarde um momento</p></div>`;
+  
   const orderId = 'BB' + Date.now().toString().slice(-8);
   const valor = total();
   const itemIds = cart.map(i => PRODUCTS[i].id);
+  
   try {
     const response = await fetch(`${API_URL}/api/criar-pix`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        orderId: orderId,
-        amount: valor,
-        customerName: name,
-        customerEmail: email,
-        description: `Pedido ${orderId} - ${name}`
-      })
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderId, amount: valor, customerName: name, customerEmail: email, description: `Pedido ${orderId} - ${name}` })
     });
     const data = await response.json();
-    if(!response.ok){
-      throw new Error(data.error || 'Erro ao gerar PIX');
-    }
-    const order = {
-      id: orderId,
-      date: new Date().toISOString(),
-      customer: { name, phone, email, address },
-      items: cart.map(i => PRODUCTS[i].name),
-      itemIds: itemIds,
-      total: valor,
-      status: 'Aguardando Pagamento',
-      paymentId: data.paymentId
-    };
+    if(!response.ok) throw new Error(data.error || 'Erro ao gerar PIX');
+    
+    const order = { id: orderId, date: new Date().toISOString(), customer: { name, phone, email, address }, items: cart.map(i => PRODUCTS[i].name), itemIds, total: valor, status: 'Aguardando Pagamento', paymentId: data.paymentId };
     const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
     orders.push(order);
     localStorage.setItem('bb_orders', JSON.stringify(orders));
+    
     box.innerHTML = `
-      <div class="steps">
-        <div class="step active">1 Carrinho</div>
-        <div class="step active">2 Dados</div>
-        <div class="step active">3 PIX</div>
-      </div>
-      <div class="success">
-        <div class="icon">💳</div>
-        <h2 style="color:#713f50">Pagamento via PIX</h2>
-        <p>Pedido: <b>${orderId}</b></p>
-        <p style="color:#28a745;font-weight:700">✅ QR Code oficial do Mercado Pago</p>
-      </div>
+      <div class="steps"><div class="step active">1 Carrinho</div><div class="step active">2 Dados</div><div class="step active">3 PIX</div></div>
+      <div class="success"><div class="icon">💳</div><h2 style="color:#713f50">Pagamento via PIX</h2><p>Pedido: <b>${orderId}</b></p><p style="color:#28a745;font-weight:700">✅ QR Code oficial do Mercado Pago</p></div>
       <div class="pix-box">
         <h3 style="color:#713f50;margin-bottom:10px">📱 Escaneie o QR Code com o app do seu banco:</h3>
         <img src="data:image/png;base64,${data.qrCodeBase64}" class="qr-img" alt="QR Code PIX">
@@ -370,49 +487,24 @@ async function gerarPix(){
         <div class="pix-code" id="pixCodeText">${data.qrCode}</div>
         <button class="copy-btn" onclick="copiarPix()">📋 Copiar código PIX</button>
       </div>
-      <div class="alert">
-        ✅ <b>Como pagar:</b><br>
-        1. Abra o app do seu banco<br>
-        2. Escolha "Pagar com PIX"<br>
-        3. Escaneie o QR Code ou cole o código<br>
-        4. Confirme o pagamento<br>
-        <b>5. O pagamento será confirmado automaticamente!</b>
-      </div>
-      <div style="display:flex;gap:10px;justify-content:center;margin-top:20px">
-        <button class="btn-secondary" onclick="closeCart()">Fechar</button>
-      </div>
-    `;
+      <div class="alert">✅ <b>Como pagar:</b><br>1. Abra o app do seu banco<br>2. Escolha "Pagar com PIX"<br>3. Escaneie o QR Code ou cole o código<br>4. Confirme o pagamento<br><b>5. O pagamento será confirmado automaticamente!</b></div>
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:20px"><button class="btn-secondary" onclick="closeCart()">Fechar</button></div>`;
+    
     verificarPagamento(orderId, itemIds);
   } catch (error) {
-    box.innerHTML = `
-      <div class="success">
-        <div class="icon">❌</div>
-        <h2 style="color:#dc3545">Erro ao gerar PIX</h2>
-        <p>${error.message}</p>
-        <button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button>
-      </div>
-    `;
+    box.innerHTML = `<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro ao gerar PIX</h2><p>${error.message}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
   }
 }
 
 function copiarPix(){
   const code = document.getElementById('pixCodeText').textContent;
-  navigator.clipboard.writeText(code).then(() => {
-    alert('✅ Código PIX copiado!');
-  }).catch(() => {
-    const ta = document.createElement('textarea');
-    ta.value = code;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    alert('✅ Código PIX copiado!');
+  navigator.clipboard.writeText(code).then(() => alert('✅ Código PIX copiado!')).catch(() => {
+    const ta = document.createElement('textarea'); ta.value = code; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); alert('✅ Código PIX copiado!');
   });
 }
 
 async function verificarPagamento(orderId, itemIds){
   let tentativas = 0;
-  const maxTentativas = 60;
   const interval = setInterval(async () => {
     tentativas++;
     try {
@@ -422,31 +514,12 @@ async function verificarPagamento(orderId, itemIds){
         clearInterval(interval);
         const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
         const idx = orders.findIndex(o => o.id === orderId);
-        if(idx !== -1){
-          orders[idx].status = 'Pago';
-          orders[idx].paidAt = new Date().toISOString();
-          localStorage.setItem('bb_orders', JSON.stringify(orders));
-        }
+        if(idx !== -1){ orders[idx].status = 'Pago'; orders[idx].paidAt = new Date().toISOString(); localStorage.setItem('bb_orders', JSON.stringify(orders)); }
         reduzirEstoque(itemIds);
-        cart = [];
-        saveCart();
-        updateCartCount();
-        const box = document.getElementById('cartContent');
-        box.innerHTML = `
-          <div class="success">
-            <div class="icon">✅</div>
-            <h2 style="color:#28a745">Pagamento Confirmado!</h2>
-            <p>Seu pedido <b>${orderId}</b> foi confirmado.</p>
-            <p style="color:#713f50;font-size:13px;margin-top:10px">📦 Estoque atualizado automaticamente!</p>
-            <button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Voltar ao catálogo</button>
-          </div>
-        `;
-      } else if(tentativas >= maxTentativas){
-        clearInterval(interval);
-      }
-    } catch (error) {
-      console.error('Erro ao verificar:', error);
-    }
+        cart = []; saveCart(); updateCartCount();
+        document.getElementById('cartContent').innerHTML = `<div class="success"><div class="icon">✅</div><h2 style="color:#28a745">Pagamento Confirmado!</h2><p>Seu pedido <b>${orderId}</b> foi confirmado.</p><p style="color:#713f50;font-size:13px;margin-top:10px">📦 Estoque atualizado automaticamente!</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Voltar ao catálogo</button></div>`;
+      } else if(tentativas >= 60) clearInterval(interval);
+    } catch (error) { console.error('Erro ao verificar:', error); }
   }, 5000);
 }
 
