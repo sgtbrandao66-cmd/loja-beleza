@@ -7,6 +7,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.static('.'));
+
 const MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN;
 
 app.get('/', (req, res) => {
@@ -26,6 +27,10 @@ app.post('/api/criar-pix', async (req, res) => {
 
     console.log(`Criando PIX para pedido ${orderId} - Valor: R$ ${amount}`);
 
+    const emailValido = (customerEmail && customerEmail.includes('@') && customerEmail.includes('.')) 
+      ? customerEmail 
+      : 'pagamento@bellabruma.com';
+
     const response = await axios.post(
       'https://api.mercadopago.com/v1/payments',
       {
@@ -33,7 +38,7 @@ app.post('/api/criar-pix', async (req, res) => {
         description: description || `Pedido ${orderId}`,
         payment_method_id: 'pix',
         payer: {
-          email: (customerEmail && customerEmail.includes('@')) ? customerEmail : 'pagamento@loja.com',
+          email: emailValido,
           first_name: customerName || 'Cliente',
         },
         external_reference: orderId,
