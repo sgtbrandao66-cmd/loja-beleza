@@ -342,7 +342,7 @@ async function processPayment(){
   const valor=total();
   const itemIds=cart.map(i=>PRODUCTS[i].id);
   
-  // CORREÇÃO: Salva como PENDENTE sempre (nunca como Pago)
+  // Salva como PENDENTE sempre
   const order={id:orderId,date:new Date().toISOString(),customer:{name,phone,email,address},items:cart.map(i=>PRODUCTS[i].name),itemIds,total:valor,status:'Pendente',paymentMethod:selectedPayment==='pix'?'PIX':'Cartão'};
   const orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');
   orders.push(order);
@@ -351,12 +351,19 @@ async function processPayment(){
   try {
     if(selectedPayment==='pix'){
       // ===== PIX =====
+      console.log('Processando PIX:', {orderId, valor});
+      
       const response=await fetch(`${API_URL}/api/criar-pix`,{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({orderId,amount:valor,customerName:name,customerEmail:email})
       });
+      
+      console.log('Resposta PIX status:', response.status);
       const data=await response.json();
-      if(!response.ok) throw new Error(data.error);
+      console.log('Resposta PIX data:', data);
+      
+      if(!response.ok) throw new Error(data.error || data.details || 'Erro ao gerar PIX');
+      if(!data.qrCodeBase64) throw new Error('QR Code não gerado');
       
       order.paymentId=data.paymentId;
       localStorage.setItem('bb_orders',JSON.stringify(orders));
@@ -377,69 +384,56 @@ async function processPayment(){
       verificarPagamento(orderId,itemIds);
       
     } else {
-      // ===== CARTÃO (Crédito ou Débito) =====
-      const cardNum=document.getElementById('cardNumber').value.replace(/\s/g,'');
-      const cardName=document.getElementById('cardName').value.trim();
-      const cardExp=document.getElementById('cardExpiry').value.trim();
-      const cardCVV=document.getElementById('cardCVV').value.trim();
+      // ===== CARTÃO =====
+      const cardNum=document.getElementById('cardNumber')?.value?.replace(/\s/g,'');
+      const cardName=document.getElementById('cardName')?.value?.trim();
+      const cardExp=document.getElementById('cardExpiry')?.value?.trim();
+      const cardCVV=document.getElementById('cardCVV')?.value?.trim();
       
-      if(!cardNum||!cardName||!cardExp||!cardCVV){alert('⚠️ Preencha todos os dados do cartão!');renderCartStep(2);return;}
+      if(!cardNum||!cardName||!cardExp||!cardCVV){
+        alert('⚠️ Preencha todos os dados do cartão!');
+        renderCartStep(2);
+        return;
+      }
       
       const [expMonth,expYear]=cardExp.split('/');
       
-      // Passo 1: Gerar token do cartão
       box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Validando cartão...</h2></div>`;
       
       const tokenResp=await fetch(`${API_URL}/api/card-token`,{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          cardNumber:cardNum,
-          expirationMonth:expMonth,
-          expirationYear:'20'+expYear,
-          securityCode:cardCVV,
-          cardholderName:cardName
-        })
+        body:JSON.stringify({cardNumber:cardNum,expirationMonth:expMonth,expirationYear:'20'+expYear,securityCode:cardCVV,cardholderName:cardName})
       });
       const tokenData=await tokenResp.json();
       if(!tokenResp.ok) throw new Error(tokenData.details||'Cartão inválido');
       
-      // Passo 2: Criar pagamento
       box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Processando pagamento...</h2></div>`;
       
       const payResp=await fetch(`${API_URL}/api/criar-pagamento-cartao`,{
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          orderId,amount:valor,customerName:name,customerEmail:email,
-          token:tokenData.id,
-          installments:selectedInstallments,
-          paymentTypeId:selectedCardType
-        })
+        body:JSON.stringify({orderId,amount:valor,customerName:name,customerEmail:email,token:tokenData.id,installments:selectedInstallments,paymentTypeId:selectedCardType})
       });
       const payData=await payResp.json();
       if(!payResp.ok) throw new Error(payData.details||'Erro no pagamento');
       
-      // Atualiza status baseado na resposta real do MP
       if(payData.status==='approved'){
-        order.status='Pago';
-        order.paidAt=new Date().toISOString();
-        reduzirEstoque(itemIds);
-        cart=[];saveCart();updateCartCount();
-        
+        order.status='Pago';order.paidAt=new Date().toISOString();
+        reduzirEstoque(itemIds);cart=[];saveCart();updateCartCount();
         box.innerHTML=`<div class="success"><div class="icon">✅</div><h2 style="color:#28a745">Pagamento Aprovado!</h2><p>Pedido: <b>${orderId}</b></p><p>💳 ${selectedCardType==='credit_card'?'Crédito':'Débito'} - ${selectedInstallments}x</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>`;
       } else if(payData.status==='pending'){
         order.status='Pendente';
-        box.innerHTML=`<div class="success"><div class="icon">⏳</div><h2 style="color:#f0b500">Pagamento Pendente</h2><p>Pedido: <b>${orderId}</b></p><p>Aguardando confirmação do banco.</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>`;
+        box.innerHTML=`<div class="success"><div class="icon">⏳</div><h2 style="color:#f0b500">Pagamento Pendente</h2><p>Pedido: <b>${orderId}</b></p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>`;
       } else {
         order.status='Cancelado';
         box.innerHTML=`<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Pagamento Recusado</h2><p>${payData.detail||'Tente outro cartão.'}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
       }
-      
       localStorage.setItem('bb_orders',JSON.stringify(orders));
     }
   } catch(error){
-    console.error('Erro:',error);
+    console.error('Erro completo:', error);
     box.innerHTML=`<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro</h2><p>${error.message}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
   }
+}
 }
 
 async function verificarPagamento(orderId,itemIds){
