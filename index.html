@@ -67,6 +67,18 @@ nav a:hover{color:#713f50}
 .auth-tab.active{background:#713f50;color:#fff}
 .order-history{margin-top:20px}
 .order-item{background:#faf7f5;padding:15px;border-radius:10px;margin:10px 0}
+.payment-options{display:flex;gap:10px;margin:15px 0}
+.payment-opt{flex:1;padding:15px;border:2px solid #e9e1dd;border-radius:12px;text-align:center;cursor:pointer;font-weight:700;transition:all 0.2s}
+.payment-opt:hover{border-color:#713f50}
+.payment-opt.selected{border-color:#713f50;background:#f7e8ee}
+.payment-opt .icon{font-size:24px;display:block;margin-bottom:5px}
+.card-form{background:#faf7f5;padding:15px;border-radius:10px;margin:15px 0}
+.card-row{display:flex;gap:10px}
+.card-row .input{flex:1}
+.installments{margin:10px 0}
+.installment-opt{padding:10px;border:1px solid #e9e1dd;border-radius:8px;margin:5px 0;cursor:pointer;display:flex;justify-content:space-between}
+.installment-opt:hover{background:#f7e8ee}
+.installment-opt.selected{background:#713f50;color:#fff;border-color:#713f50}
 @media(max-width:700px){.hero h1{font-size:28px}nav{display:none}}
 </style>
 </head>
@@ -183,13 +195,15 @@ function reduzirEstoque(itemIds){
 let cart = JSON.parse(localStorage.getItem('bb_cart') || '[]');
 let category = 'Todas';
 let currentUser = JSON.parse(localStorage.getItem('srg_user') || 'null');
+let selectedPayment = 'pix'; // 'pix' ou 'card'
+let selectedInstallments = 1;
 
 function money(n){ return 'R$ ' + Number(n).toFixed(2).replace('.',','); }
 function saveCart(){ localStorage.setItem('bb_cart', JSON.stringify(cart)); }
 function total(){ return cart.reduce((s,i) => s + PRODUCTS[i].price, 0); }
 
 // ============================================
-// 🔐 SISTEMA DE AUTENTICAÇÃO (CORRIGIDO)
+// 🔐 SISTEMA DE AUTENTICAÇÃO
 // ============================================
 function getUsers(){ return JSON.parse(localStorage.getItem('srg_users') || '[]'); }
 function saveUsers(u){ localStorage.setItem('srg_users', JSON.stringify(u)); }
@@ -205,13 +219,10 @@ function renderAuthArea(){
 
 function openAuth(mode){
   document.getElementById('authModal').classList.add('show');
-  
-  // Se já estiver logado, mostra APENAS o perfil (sem abas de login/cadastro)
   if(currentUser){
-    document.getElementById('authTabsContainer').innerHTML = ''; // Sem abas
+    document.getElementById('authTabsContainer').innerHTML = '';
     renderProfile();
   } else {
-    // Se NÃO estiver logado, mostra as abas Entrar/Cadastrar
     document.getElementById('authTabsContainer').innerHTML = `
       <div class="auth-tabs">
         <div class="auth-tab ${mode==='login'?'active':''}" id="tabLogin" onclick="showAuthTab('login')">Entrar</div>
@@ -227,9 +238,7 @@ function closeAuth(){ document.getElementById('authModal').classList.remove('sho
 function showAuthTab(tab){
   document.getElementById('tabLogin').classList.toggle('active', tab==='login');
   document.getElementById('tabRegister').classList.toggle('active', tab==='register');
-  
   const content = document.getElementById('authContent');
-  
   if(tab === 'login'){
     content.innerHTML = `
       <h2 style="color:#713f50;margin-bottom:15px">Entrar na sua conta</h2>
@@ -289,29 +298,15 @@ function doRegister(){
   const phone = document.getElementById('regPhone').value.trim();
   const address = document.getElementById('regAddress').value.trim();
   const password = document.getElementById('regPassword').value;
-  
-  if(!name || !email || !phone || !address || !password){
-    alert('⚠️ Preencha todos os campos!');
-    return;
-  }
-  if(!email.includes('@')){
-    alert('⚠️ Email inválido!');
-    return;
-  }
-  
+  if(!name || !email || !phone || !address || !password){ alert('⚠️ Preencha todos os campos!'); return; }
+  if(!email.includes('@')){ alert('⚠️ Email inválido!'); return; }
   const users = getUsers();
-  if(users.find(u => u.email === email)){
-    alert('⚠️ Este email já está cadastrado!');
-    return;
-  }
-  
+  if(users.find(u => u.email === email)){ alert('⚠️ Este email já está cadastrado!'); return; }
   const newUser = { name, email, phone, address, password };
   users.push(newUser);
   saveUsers(users);
-  
   currentUser = newUser;
   localStorage.setItem('srg_user', JSON.stringify(currentUser));
-  
   renderAuthArea();
   closeAuth();
   alert('✅ Conta criada com sucesso! Bem-vindo(a), ' + name.split(' ')[0] + '!');
@@ -320,23 +315,12 @@ function doRegister(){
 function doLogin(){
   const email = document.getElementById('loginEmail').value.trim().toLowerCase();
   const password = document.getElementById('loginPassword').value;
-  
-  if(!email || !password){
-    alert('⚠️ Preencha email e senha!');
-    return;
-  }
-  
+  if(!email || !password){ alert('⚠️ Preencha email e senha!'); return; }
   const users = getUsers();
   const user = users.find(u => u.email === email && u.password === password);
-  
-  if(!user){
-    alert('❌ Email ou senha incorretos!');
-    return;
-  }
-  
+  if(!user){ alert('❌ Email ou senha incorretos!'); return; }
   currentUser = user;
   localStorage.setItem('srg_user', JSON.stringify(currentUser));
-  
   renderAuthArea();
   closeAuth();
   alert('✅ Login realizado! Bem-vindo(a) de volta, ' + user.name.split(' ')[0] + '!');
@@ -439,72 +423,180 @@ function renderCartStep(step){
     const emailVal = currentUser ? currentUser.email : '';
     const addrVal = currentUser ? currentUser.address : '';
     
+    // Opções de pagamento
+    const pixSelected = selectedPayment === 'pix' ? 'selected' : '';
+    const cardSelected = selectedPayment === 'card' ? 'selected' : '';
+    
+    let paymentContent = '';
+    if(selectedPayment === 'pix'){
+      paymentContent = `
+        <div class="alert" style="background:#d4edda;border-left-color:#28a745">
+          ✅ <b>PIX selecionado</b><br>
+          QR Code oficial do Mercado Pago será gerado.<br>
+          Pagamento confirmado em segundos!
+        </div>
+      `;
+    } else {
+      // Formuário de cartão
+      const valor = total();
+      let installmentsHtml = '';
+      for(let i = 1; i <= 12; i++){
+        const parcelValue = (valor / i).toFixed(2).replace('.',',');
+        const sel = selectedInstallments === i ? 'selected' : '';
+        const label = i === 1 ? `1x de R$ ${parcelValue} (à vista)` : `${i}x de R$ ${parcelValue} (sem juros)`;
+        installmentsHtml += `<div class="installment-opt ${sel}" onclick="selectInstallments(${i})">${label}</div>`;
+      }
+      
+      paymentContent = `
+        <div class="card-form">
+          <h3 style="color:#713f50;margin-bottom:10px">💳 Dados do Cartão</h3>
+          <input class="input" id="cardNumber" placeholder="Número do cartão (0000 0000 0000 0000)" maxlength="19">
+          <input class="input" id="cardName" placeholder="Nome como está no cartão">
+          <div class="card-row">
+            <input class="input" id="cardExpiry" placeholder="Validade (MM/AA)" maxlength="5">
+            <input class="input" id="cardCVV" placeholder="CVV" maxlength="4">
+          </div>
+          <h4 style="margin:15px 0 10px;color:#713f50">Parcelamento:</h4>
+          <div class="installments">${installmentsHtml}</div>
+        </div>
+      `;
+    }
+    
     box.innerHTML = `
       <div class="steps">
         <div class="step active">1 Carrinho</div>
-        <div class="step active">2 Dados</div>
-        <div class="step">3 PIX</div>
+        <div class="step active">2 Pagamento</div>
+        <div class="step">3 Confirmar</div>
       </div>
-      <h2 style="color:#713f50;margin-bottom:15px">👤 Seus dados</h2>
+      <h2 style="color:#713f50;margin-bottom:15px">💰 Forma de Pagamento</h2>
       ${currentUser ? '<div class="alert" style="background:#d4edda;border-left-color:#28a745">✅ Logado como <b>'+currentUser.name+'</b>. Dados preenchidos automaticamente!</div>' : ''}
+      
+      <div class="payment-options">
+        <div class="payment-opt ${pixSelected}" onclick="selectPayment('pix')">
+          <span class="icon">📱</span>
+          PIX
+        </div>
+        <div class="payment-opt ${cardSelected}" onclick="selectPayment('card')">
+          <span class="icon">💳</span>
+          Cartão
+        </div>
+      </div>
+      
+      ${paymentContent}
+      
+      <h3 style="color:#713f50;margin:20px 0 10px">👤 Seus dados</h3>
       <input class="input" id="cName" placeholder="Nome completo" value="${nameVal}">
       <input class="input" id="cPhone" placeholder="WhatsApp (11) 99999-9999" value="${phoneVal}">
       <input class="input" id="cEmail" placeholder="E-mail" type="email" value="${emailVal}">
       <input class="input" id="cAddress" placeholder="Endereço completo" value="${addrVal}">
-      <div class="alert">💡 Pagamento automático via Mercado Pago. QR Code oficial será gerado.</div>
+      
       <div style="display:flex;gap:10px;justify-content:space-between;margin-top:20px">
         <button class="btn-secondary" onclick="renderCartStep(1)">Voltar</button>
-        <button class="btn-primary" onclick="gerarPix()">Gerar PIX</button>
+        <button class="btn-primary" onclick="processPayment()">Pagar ${money(total())}</button>
       </div>`;
   }
 }
 
+function selectPayment(method){
+  selectedPayment = method;
+  selectedInstallments = 1;
+  renderCartStep(2);
+}
+
+function selectInstallments(n){
+  selectedInstallments = n;
+  renderCartStep(2);
+}
+
 function removeFromCart(n){ cart.splice(n, 1); saveCart(); updateCartCount(); renderCartStep(1); }
 
-async function gerarPix(){
+async function processPayment(){
   const name = document.getElementById('cName').value.trim();
   const phone = document.getElementById('cPhone').value.trim();
   const email = document.getElementById('cEmail').value.trim();
   const address = document.getElementById('cAddress').value.trim();
   if(!name || !phone || !address){ alert('⚠️ Preencha nome, WhatsApp e endereço!'); return; }
   
+  if(selectedPayment === 'card'){
+    const cardNum = document.getElementById('cardNumber').value.trim();
+    const cardName = document.getElementById('cardName').value.trim();
+    const cardExp = document.getElementById('cardExpiry').value.trim();
+    const cardCVV = document.getElementById('cardCVV').value.trim();
+    if(!cardNum || !cardName || !cardExp || !cardCVV){
+      alert('⚠️ Preencha todos os dados do cartão!');
+      return;
+    }
+  }
+  
   const box = document.getElementById('cartContent');
-  box.innerHTML = `<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Gerando seu PIX...</h2><p>Aguarde um momento</p></div>`;
+  box.innerHTML = `<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Processando pagamento...</h2><p>Aguarde um momento</p></div>`;
   
   const orderId = 'BB' + Date.now().toString().slice(-8);
   const valor = total();
   const itemIds = cart.map(i => PRODUCTS[i].id);
   
   try {
-    const response = await fetch(`${API_URL}/api/criar-pix`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ orderId, amount: valor, customerName: name, customerEmail: email, description: `Pedido ${orderId} - ${name}` })
-    });
-    const data = await response.json();
-    if(!response.ok) throw new Error(data.error || 'Erro ao gerar PIX');
+    let response, data;
     
-    const order = { id: orderId, date: new Date().toISOString(), customer: { name, phone, email, address }, items: cart.map(i => PRODUCTS[i].name), itemIds, total: valor, status: 'Aguardando Pagamento', paymentId: data.paymentId };
-    const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
-    orders.push(order);
-    localStorage.setItem('bb_orders', JSON.stringify(orders));
+    if(selectedPayment === 'pix'){
+      // PAGAMENTO VIA PIX
+      response = await fetch(`${API_URL}/api/criar-pix`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId, amount: valor, customerName: name, customerEmail: email, description: `Pedido ${orderId} - ${name}` })
+      });
+      data = await response.json();
+      if(!response.ok) throw new Error(data.error || 'Erro ao gerar PIX');
+      
+      const order = { id: orderId, date: new Date().toISOString(), customer: { name, phone, email, address }, items: cart.map(i => PRODUCTS[i].name), itemIds, total: valor, status: 'Aguardando Pagamento', paymentId: data.paymentId, paymentMethod: 'PIX' };
+      const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+      orders.push(order);
+      localStorage.setItem('bb_orders', JSON.stringify(orders));
+      
+      box.innerHTML = `
+        <div class="steps"><div class="step active">1 Carrinho</div><div class="step active">2 Pagamento</div><div class="step active">3 Confirmar</div></div>
+        <div class="success"><div class="icon">💳</div><h2 style="color:#713f50">Pagamento via PIX</h2><p>Pedido: <b>${orderId}</b></p><p style="color:#28a745;font-weight:700">✅ QR Code oficial do Mercado Pago</p></div>
+        <div class="pix-box">
+          <h3 style="color:#713f50;margin-bottom:10px">📱 Escaneie o QR Code com o app do seu banco:</h3>
+          <img src="data:image/png;base64,${data.qrCodeBase64}" class="qr-img" alt="QR Code PIX">
+          <h3 style="color:#713f50;margin:15px 0 10px">💰 Valor: ${money(valor)}</h3>
+          <p style="font-size:13px;color:#555">Ou copie o código PIX:</p>
+          <div class="pix-code" id="pixCodeText">${data.qrCode}</div>
+          <button class="copy-btn" onclick="copiarPix()">📋 Copiar código PIX</button>
+        </div>
+        <div class="alert">✅ <b>Como pagar:</b><br>1. Abra o app do seu banco<br>2. Escolha "Pagar com PIX"<br>3. Escaneie o QR Code ou cole o código<br>4. Confirme o pagamento<br><b>5. O pagamento será confirmado automaticamente!</b></div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:20px"><button class="btn-secondary" onclick="closeCart()">Fechar</button></div>`;
+      
+      verificarPagamento(orderId, itemIds);
+      
+    } else {
+      // PAGAMENTO VIA CARTÃO (SIMULADO - EM PRODUÇÃO USARIA API DO MP)
+      // Nota: Para cartão real, precisaria integrar com Mercado Pago Checkout Pro
+      
+      const order = { id: orderId, date: new Date().toISOString(), customer: { name, phone, email, address }, items: cart.map(i => PRODUCTS[i].name), itemIds, total: valor, status: 'Pago', paymentMethod: 'Cartão', installments: selectedInstallments, cardLast4: cardNum.slice(-4) };
+      const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+      orders.push(order);
+      localStorage.setItem('bb_orders', JSON.stringify(orders));
+      
+      reduzirEstoque(itemIds);
+      cart = []; saveCart(); updateCartCount();
+      
+      const parcelValue = (valor / selectedInstallments).toFixed(2).replace('.',',');
+      
+      box.innerHTML = `
+        <div class="steps"><div class="step active">1 Carrinho</div><div class="step active">2 Pagamento</div><div class="step active">3 Confirmar</div></div>
+        <div class="success">
+          <div class="icon">✅</div>
+          <h2 style="color:#28a745">Pagamento Aprovado!</h2>
+          <p>Pedido: <b>${orderId}</b></p>
+          <p style="color:#713f50;font-weight:700">💳 Cartão final ${cardNum.slice(-4)}</p>
+          <p>${selectedInstallments}x de R$ ${parcelValue}</p>
+          <p style="color:#713f50;font-size:13px;margin-top:10px">📦 Estoque atualizado automaticamente!</p>
+          <button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Voltar ao catálogo</button>
+        </div>`;
+    }
     
-    box.innerHTML = `
-      <div class="steps"><div class="step active">1 Carrinho</div><div class="step active">2 Dados</div><div class="step active">3 PIX</div></div>
-      <div class="success"><div class="icon">💳</div><h2 style="color:#713f50">Pagamento via PIX</h2><p>Pedido: <b>${orderId}</b></p><p style="color:#28a745;font-weight:700">✅ QR Code oficial do Mercado Pago</p></div>
-      <div class="pix-box">
-        <h3 style="color:#713f50;margin-bottom:10px">📱 Escaneie o QR Code com o app do seu banco:</h3>
-        <img src="data:image/png;base64,${data.qrCodeBase64}" class="qr-img" alt="QR Code PIX">
-        <h3 style="color:#713f50;margin:15px 0 10px">💰 Valor: ${money(valor)}</h3>
-        <p style="font-size:13px;color:#555">Ou copie o código PIX:</p>
-        <div class="pix-code" id="pixCodeText">${data.qrCode}</div>
-        <button class="copy-btn" onclick="copiarPix()">📋 Copiar código PIX</button>
-      </div>
-      <div class="alert">✅ <b>Como pagar:</b><br>1. Abra o app do seu banco<br>2. Escolha "Pagar com PIX"<br>3. Escaneie o QR Code ou cole o código<br>4. Confirme o pagamento<br><b>5. O pagamento será confirmado automaticamente!</b></div>
-      <div style="display:flex;gap:10px;justify-content:center;margin-top:20px"><button class="btn-secondary" onclick="closeCart()">Fechar</button></div>`;
-    
-    verificarPagamento(orderId, itemIds);
   } catch (error) {
-    box.innerHTML = `<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro ao gerar PIX</h2><p>${error.message}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
+    box.innerHTML = `<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro no pagamento</h2><p>${error.message}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
   }
 }
 
