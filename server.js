@@ -33,7 +33,7 @@ app.post('/api/criar-pix', async (req, res) => {
         description: description || `Pedido ${orderId}`,
         payment_method_id: 'pix',
         payer: {
-          email: customerEmail || 'cliente@loja.com',
+          email: (customerEmail && customerEmail.includes('@')) ? customerEmail : 'pagamento@loja.com',
           first_name: customerName || 'Cliente',
         },
         external_reference: orderId,
