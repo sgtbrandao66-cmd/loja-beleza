@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Studio Rayce Gomes - Loja</title>
+<title>Studio Rayce Gomes - Admin Pro</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Segoe UI',Arial,sans-serif;background:#faf7f5;color:#2b2521}
@@ -13,59 +13,43 @@ header{background:#fff;padding:18px 5%;display:flex;justify-content:space-betwee
 .logo-text{display:flex;flex-direction:column;line-height:1}
 .logo-main{font-family:Georgia,serif;font-size:26px;font-weight:700;color:#713f50}
 .logo-sub{font-family:Georgia,serif;font-size:11px;color:#bd7892;letter-spacing:5px;margin-top:2px;opacity:0.7}
-nav{display:flex;gap:20px}
-nav a{color:#2b2521;text-decoration:none;font-size:14px;font-weight:600;cursor:pointer}
-nav a:hover{color:#713f50}
-.cart-btn{background:#713f50;color:#fff;border:0;padding:10px 18px;border-radius:25px;cursor:pointer;font-weight:700}
+.header-actions{display:flex;gap:10px;align-items:center}
+.btn{padding:10px 18px;border-radius:25px;cursor:pointer;font-weight:700;border:0;font-size:14px}
+.btn-primary{background:#713f50;color:#fff}
+.btn-secondary{background:#eee;color:#333}
+.btn-success{background:#28a745;color:#fff}
+.btn-danger{background:#dc3545;color:#fff}
 .wrap{max-width:1200px;margin:0 auto;padding:30px 20px}
-.hero{background:linear-gradient(135deg,#f7e8ee,#faf7f5);padding:50px 30px;border-radius:20px;text-align:center;margin-bottom:30px}
-.hero h1{font-family:Georgia,serif;font-size:42px;color:#713f50;margin-bottom:10px}
-.hero p{color:#766d68;font-size:16px}
-.search-bar input{width:100%;max-width:500px;padding:12px 18px;border:1px solid #e9e1dd;border-radius:25px;font-size:14px;margin-bottom:20px}
-.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:25px}
-.filter{background:#fff;border:1px solid #e9e1dd;padding:8px 18px;border-radius:20px;cursor:pointer;font-size:13px;font-weight:600;color:#713f50}
-.filter.on{background:#713f50;color:#fff;border-color:#713f50}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:20px}
-.card{background:#fff;border-radius:15px;overflow:hidden;box-shadow:0 3px 15px #00000008}
-.img-container{height:200px;background:linear-gradient(135deg,#f0e8e5,#faf7f5);display:grid;place-items:center;font-size:60px;overflow:hidden;position:relative}
-.img-container img{width:100%;height:100%;object-fit:cover;position:absolute;top:0;left:0}
-.info{padding:18px}
-.cat{font-size:10px;color:#bd7892;text-transform:uppercase;letter-spacing:1px;font-weight:700}
-.name{font-weight:700;font-size:15px;margin:8px 0;line-height:1.4;min-height:42px}
-.price{font-size:22px;color:#713f50;font-weight:800;margin:10px 0}
-.stock{font-size:12px;color:#777;margin-bottom:12px}
-.stock-low{color:#dc3545;font-weight:700}
-.add{background:#713f50;color:#fff;border:0;padding:11px;width:100%;border-radius:25px;cursor:pointer;font-weight:700}
-.add:hover{background:#5a3240}
-.add:disabled{opacity:.4;cursor:not-allowed}
-.cartbar{position:fixed;bottom:20px;right:20px;background:#713f50;color:#fff;padding:14px 20px;border-radius:30px;cursor:pointer;font-weight:700;box-shadow:0 5px 20px #0003;z-index:5}
+h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
+.tabs{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap}
+.tab{padding:10px 20px;background:#fff;border:1px solid #e9e1dd;border-radius:25px;cursor:pointer;font-weight:600;color:#713f50}
+.tab.active{background:#713f50;color:#fff;border-color:#713f50}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:#fff;padding:20px;border-radius:15px;margin:12px 0;box-shadow:0 3px 15px #00000008;border-left:4px solid #713f50}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:15px}
+.prod-card{background:#fff;border-radius:12px;padding:15px;box-shadow:0 2px 8px #00000005;display:flex;gap:15px;align-items:start}
+.prod-img{width:80px;height:80px;border-radius:8px;background:#f0e8e5;display:grid;place-items:center;font-size:30px;overflow:hidden;flex-shrink:0}
+.prod-img img{width:100%;height:100%;object-fit:cover}
+.prod-info{flex:1}
+.prod-name{font-weight:700;margin-bottom:5px;font-size:14px}
+.prod-cat{font-size:11px;color:#777;margin-bottom:8px}
+.edit-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.input-sm{padding:6px 10px;border:1px solid #e9e1dd;border-radius:8px;font-size:13px;width:100%}
+.label-sm{font-size:11px;font-weight:700;color:#713f50;margin-bottom:3px;display:block}
 .modal{display:none;position:fixed;inset:0;background:#000a;z-index:100;padding:20px;overflow-y:auto}
 .modal.show{display:block}
-.box{background:#fff;max-width:600px;margin:30px auto;border-radius:20px;padding:25px;position:relative}
-.close{position:absolute;top:15px;right:20px;font-size:28px;cursor:pointer;background:none;border:0;color:#999}
-.steps{display:flex;gap:8px;margin-bottom:20px}
-.step{flex:1;padding:10px;text-align:center;background:#f0e8e5;border-radius:10px;font-size:12px;font-weight:700;color:#713f50}
-.step.active{background:#713f50;color:#fff}
-.item-row{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #f0e8e5;align-items:center}
-.total{font-size:24px;font-weight:900;color:#713f50;text-align:right;margin-top:15px}
-.input{width:100%;padding:12px;border:1px solid #e9e1dd;border-radius:10px;margin:8px 0;font-size:14px}
-.btn-primary{background:#713f50;color:#fff;border:0;padding:13px 25px;border-radius:25px;cursor:pointer;font-weight:700}
-.btn-secondary{background:#eee;color:#333;border:0;padding:13px 25px;border-radius:25px;cursor:pointer;font-weight:700}
-.success{text-align:center;padding:20px}
-.success .icon{font-size:60px}
-.pix-box{background:#fff8e1;border:2px dashed #f0b500;border-radius:14px;padding:20px;margin:20px 0;text-align:center}
-.qr-img{max-width:250px;border-radius:12px;border:3px solid #713f50;margin:15px auto;display:block;background:#fff;padding:10px}
-.pix-code{background:#fff;border:1px solid #e9e1dd;border-radius:8px;padding:12px;font-family:monospace;font-size:11px;word-break:break-all;margin:10px 0;text-align:left}
-.copy-btn{background:#28a745;color:#fff;border:0;padding:10px 20px;border-radius:25px;cursor:pointer;font-weight:700}
-.alert{background:#fff3cd;border-left:4px solid #f0b500;padding:12px;border-radius:8px;margin:15px 0;font-size:13px;text-align:left}
-.loading{display:inline-block;width:30px;height:30px;border:3px solid #713f50;border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
-@media(max-width:700px){.hero h1{font-size:28px}nav{display:none}}
+.box{background:#fff;max-width:500px;margin:30px auto;border-radius:20px;padding:25px}
+.close{float:right;font-size:28px;cursor:pointer;border:0;background:none}
+.form-group{margin-bottom:15px}
+.form-group label{display:block;margin-bottom:5px;font-weight:600;font-size:13px}
+.form-group input,.form-group select{width:100%;padding:10px;border:1px solid #e9e1dd;border-radius:8px}
+@media(max-width:600px){.prod-card{flex-direction:column}}
 </style>
 </head>
 <body>
 
-<div class="top-bar">🚚 Frete grátis PAC acima de R$ 299,00 • Enviamos para todo o Brasil</div>
+<div class="top-bar">🔧 Painel Administrativo PRO - Studio Rayce Gomes</div>
 
 <header>
 <div class="logo">
@@ -82,40 +66,54 @@ nav a:hover{color:#713f50}
     <span class="logo-sub">make</span>
   </div>
 </div>
-<nav>
-<a onclick="filterCat('Todas')">Loja</a>
-<a onclick="filterCat('Corpo e Perfumaria')">Corpo & Banho</a>
-<a onclick="filterCat('Cuidados Pessoais')">Skincare</a>
-<a onclick="filterCat('Maquiagem')">Maquiagem</a>
-</nav>
-<button class="cart-btn" onclick="openCart()">🛒 <span id="cartCount">0</span></button>
+<div class="header-actions">
+<button class="btn btn-secondary" onclick="window.open('index.html','_blank')">🏠 Ver Loja</button>
+</div>
 </header>
 
 <main class="wrap">
-<section class="hero">
-<h1>Studio Rayce Gomes</h1>
-<p>Produtos de beleza selecionados com carinho para você ✨</p>
-</section>
+<h1>Gerenciamento de Produtos</h1>
 
-<input id="search" class="search-bar" placeholder="🔎 Buscar produto..." oninput="render()">
-<div class="filters" id="filters"></div>
-<div id="grid" class="grid"></div>
+<div class="tabs">
+<div class="tab active" onclick="showTab('editar',this)">✏️ Editar Produtos</div>
+<div class="tab" onclick="showTab('adicionar',this)">➕ Adicionar Novo</div>
+<div class="tab" onclick="showTab('pedidos',this)">📋 Pedidos</div>
+</div>
+
+<!-- PAINEL EDITAR PRODUTOS -->
+<div class="panel active" id="panel-editar">
+<div class="product-grid" id="productsGrid"></div>
+</div>
+
+<!-- PAINEL ADICIONAR -->
+<div class="panel" id="panel-adicionar">
+<div class="card">
+<h2 style="margin-bottom:15px">Cadastrar Novo Produto</h2>
+<div class="form-group"><label>Nome do Produto</label><input id="newName" placeholder="Ex: Batom Matte Vermelho"></div>
+<div class="form-group"><label>Categoria</label>
+<select id="newCat">
+<option>Corpo e Perfumaria</option>
+<option>Cuidados Pessoais</option>
+<option>Maquiagem</option>
+</select></div>
+<div class="form-group"><label>Preço (R$)</label><input id="newPrice" type="number" step="0.01" placeholder="29.99"></div>
+<div class="form-group"><label>Estoque Inicial</label><input id="newStock" type="number" value="1"></div>
+<div class="form-group"><label>URL da Imagem (opcional)</label><input id="newImg" placeholder="https://... ou deixe vazio para usar emoji"></div>
+<div class="form-group"><label>Emoji (se não tiver imagem)</label><input id="newEmoji" placeholder="💄"></div>
+<button class="btn btn-success" onclick="addProduct()">💾 Salvar Produto</button>
+</div>
+</div>
+
+<!-- PAINEL PEDIDOS (Simplificado) -->
+<div class="panel" id="panel-pedidos">
+<div id="ordersList"><p style="text-align:center;color:#999;padding:20px">Carregando pedidos...</p></div>
+</div>
+
 </main>
 
-<div class="cartbar" onclick="openCart()">🛒 <span id="cartCount2">0</span> itens</div>
-
-<div class="modal" id="cartModal">
-<div class="box">
-<button class="close" onclick="closeCart()">×</button>
-<div id="cartContent"></div>
-</div>
-</div>
-
 <script>
-const API_URL = 'https://loja-beleza-te2a.onrender.com';
-
-// PRODUTOS PADRÃO (SERÃO SUBSTITUÍDOS PELOS DO ADMIN SE EXISTIREM)
-const DEFAULT_PRODUCTS = [
+// CARREGAR DADOS SALVOS OU USAR PADRÃO
+let PRODUCTS = JSON.parse(localStorage.getItem('srg_products')) || [
 {"id":1,"cat":"Corpo e Perfumaria","name":"Hidratante corporal Bio Instinto Vanilla 400 ml","price":24.99,"stock":1,"img":"","emoji":"🧴"},
 {"id":2,"cat":"Corpo e Perfumaria","name":"Hidratante corporal Bio Instinto Melancia 400 ml","price":24.99,"stock":1,"img":"","emoji":"🍉"},
 {"id":3,"cat":"Corpo e Perfumaria","name":"Hidratante corporal Bio Instinto Framboesa 400 ml","price":24.99,"stock":1,"img":"","emoji":"🍓"},
@@ -140,305 +138,115 @@ const DEFAULT_PRODUCTS = [
 {"id":22,"cat":"Maquiagem","name":"Base líquida matte Febella","price":29.99,"stock":1,"img":"","emoji":"💄"}
 ];
 
-// CARREGAR PRODUTOS DO ADMIN (SE EXISTIREM)
-let PRODUCTS = JSON.parse(localStorage.getItem('srg_products')) || DEFAULT_PRODUCTS;
-
-// SINCRONIZAR ESTOQUE LOCAL COM PRODUTOS DO ADMIN
-const savedStock = JSON.parse(localStorage.getItem('bb_stock') || 'null');
-if(savedStock){
-  PRODUCTS.forEach(p => {
-    if(savedStock[p.id] !== undefined) p.stock = savedStock[p.id];
-  });
-}
-
-function saveStock(){
-  const stock = {};
-  PRODUCTS.forEach(p => stock[p.id] = p.stock);
-  localStorage.setItem('bb_stock', JSON.stringify(stock));
-}
-
-function reduzirEstoque(itemIds){
-  itemIds.forEach(id => {
-    const p = PRODUCTS.find(prod => prod.id === id);
-    if(p && p.stock > 0) p.stock--;
-  });
-  saveStock();
-  render();
-}
-
-let cart = JSON.parse(localStorage.getItem('bb_cart') || '[]');
-let category = 'Todas';
+function saveProducts(){ localStorage.setItem('srg_products', JSON.stringify(PRODUCTS)); renderEdit(); }
 
 function money(n){ return 'R$ ' + Number(n).toFixed(2).replace('.',','); }
-function saveCart(){ localStorage.setItem('bb_cart', JSON.stringify(cart)); }
-function total(){ return cart.reduce((s,i) => s + PRODUCTS[i].price, 0); }
 
-function render(){
-  const q = document.getElementById('search').value.toLowerCase();
-  const cats = ['Todas', ...new Set(PRODUCTS.map(p => p.cat))];
-  document.getElementById('filters').innerHTML = cats.map(c =>
-    `<button class="filter ${category===c?'on':''}" onclick="filterCat('${c}')">${c}</button>`
-  ).join('');
-  const arr = PRODUCTS.filter(p =>
-    (category==='Todas' || p.cat===category) && p.name.toLowerCase().includes(q)
-  );
-  document.getElementById('grid').innerHTML = arr.length ? arr.map(p => {
-    const stockClass = p.stock <= 1 ? 'stock-low' : '';
-    const imgHtml = p.img ? `<img src="${p.img}" onerror="this.style.display='none'">` : '';
-    const displayContent = p.img ? '' : (p.emoji || '📦');
-    
-    return `
+// RENDERIZAR LISTA DE EDIÇÃO
+function renderEdit(){
+  const grid = document.getElementById('productsGrid');
+  grid.innerHTML = PRODUCTS.map((p,i) => `
+    <div class="prod-card">
+      <div class="prod-img">${p.img ? `<img src="${p.img}" onerror="this.parentElement.innerHTML='${p.emoji}'">` : p.emoji}</div>
+      <div class="prod-info">
+        <div class="prod-name">${p.name}</div>
+        <div class="prod-cat">${p.cat}</div>
+        
+        <span class="label-sm">Preço:</span>
+        <input class="input-sm" type="number" step="0.01" value="${p.price}" onchange="updateField(${i},'price',this.value)">
+        
+        <span class="label-sm" style="margin-top:5px">Estoque:</span>
+        <input class="input-sm" type="number" value="${p.stock}" onchange="updateField(${i},'stock',this.value)">
+        
+        <span class="label-sm" style="margin-top:5px">URL da Imagem:</span>
+        <input class="input-sm" placeholder="Cole o link da foto..." value="${p.img||''}" onchange="updateField(${i},'img',this.value)">
+        
+        <div class="edit-row" style="margin-top:10px">
+          <button class="btn btn-danger" style="padding:5px 10px;font-size:11px" onclick="deleteProduct(${i})">🗑️ Excluir</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  
+  // Atualizar também a aba de pedidos se existir
+  renderOrders();
+}
+
+function updateField(index, field, value){
+  if(field === 'price' || field === 'stock') value = parseFloat(value);
+  PRODUCTS[index][field] = value;
+  saveProducts();
+}
+
+function deleteProduct(index){
+  if(confirm('Excluir este produto?')){
+    PRODUCTS.splice(index, 1);
+    saveProducts();
+  }
+}
+
+// ADICIONAR NOVO PRODUTO
+function addProduct(){
+  const name = document.getElementById('newName').value.trim();
+  const cat = document.getElementById('newCat').value;
+  const price = parseFloat(document.getElementById('newPrice').value);
+  const stock = parseInt(document.getElementById('newStock').value);
+  const img = document.getElementById('newImg').value.trim();
+  const emoji = document.getElementById('newEmoji').value.trim() || '📦';
+  
+  if(!name || isNaN(price)){
+    alert('Preencha nome e preço corretamente!');
+    return;
+  }
+  
+  const newId = PRODUCTS.length > 0 ? Math.max(...PRODUCTS.map(p=>p.id)) + 1 : 1;
+  
+  PRODUCTS.push({ id: newId, cat, name, price, stock, img, emoji });
+  saveProducts();
+  
+  // Limpar formulário
+  document.getElementById('newName').value = '';
+  document.getElementById('newPrice').value = '';
+  document.getElementById('newImg').value = '';
+  document.getElementById('newEmoji').value = '';
+  
+  alert('✅ Produto adicionado com sucesso!');
+  showTab('editar', document.querySelector('.tab'));
+}
+
+// TABS
+function showTab(name, el){
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  if(el) el.classList.add('active');
+  else document.querySelector(`.tab[onclick*="${name}"]`).classList.add('active');
+  document.getElementById('panel-'+name).classList.add('active');
+}
+
+// PEDIDOS (Leitura simples do localStorage da loja)
+function renderOrders(){
+  const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+  const list = document.getElementById('ordersList');
+  if(orders.length === 0){
+    list.innerHTML = '<div style="text-align:center;padding:40px;color:#999">Nenhum pedido registrado ainda.</div>';
+    return;
+  }
+  list.innerHTML = orders.slice().reverse().map(o => `
     <div class="card">
-      <div class="img-container">
-        ${imgHtml}
-        <span style="${p.img?'display:none':''}">${displayContent}</span>
+      <div style="display:flex;justify-content:space-between;margin-bottom:10px">
+        <b>${o.id}</b>
+        <span style="color:${o.status==='Pago'?'#28a745':'#f0b500'}">${o.status}</span>
       </div>
-      <div class="info">
-        <div class="cat">${p.cat}</div>
-        <div class="name">${p.name}</div>
-        <div class="price">${money(p.price)}</div>
-        <div class="stock ${stockClass}">${p.stock > 0 ? (p.stock <= 1 ? '⚠️ Último!' : '✓ Em estoque ('+p.stock+')') : '✗ Esgotado'}</div>
-        <button class="add" onclick="addToCart(${p.id})" ${p.stock<1?'disabled':''}>
-          ${p.stock<1 ? 'Esgotado' : 'Adicionar ao carrinho'}
-        </button>
+      <div style="font-size:13px;color:#555">
+        👤 ${o.customer.name} • 💰 ${money(o.total)}<br>
+        📅 ${new Date(o.date).toLocaleString('pt-BR')}
       </div>
     </div>
-  `}).join('') : '<p style="text-align:center;padding:40px;color:#999;grid-column:1/-1">Nenhum produto encontrado.</p>';
-  updateCartCount();
+  `).join('');
 }
 
-function filterCat(c){ category = c; render(); }
-
-function addToCart(id){
-  const idx = PRODUCTS.findIndex(p => p.id === id);
-  if(idx === -1) return;
-  const quantidadeNoCarrinho = cart.filter(i => i === idx).length;
-  if(quantidadeNoCarrinho >= PRODUCTS[idx].stock){
-    alert('⚠️ Estoque insuficiente! Disponível: ' + PRODUCTS[idx].stock);
-    return;
-  }
-  cart.push(idx);
-  saveCart();
-  updateCartCount();
-  const btn = event.target;
-  const original = btn.textContent;
-  btn.textContent = '✓ Adicionado!';
-  btn.style.background = '#28a745';
-  setTimeout(() => { btn.textContent = original; btn.style.background = ''; }, 1000);
-}
-
-function updateCartCount(){
-  document.getElementById('cartCount').textContent = cart.length;
-  document.getElementById('cartCount2').textContent = cart.length;
-}
-
-function openCart(){ renderCartStep(1); document.getElementById('cartModal').classList.add('show'); }
-function closeCart(){ document.getElementById('cartModal').classList.remove('show'); }
-
-function renderCartStep(step){
-  const box = document.getElementById('cartContent');
-  if(step === 1){
-    box.innerHTML = `
-      <h2 style="color:#713f50;margin-bottom:15px">🛒 Seu carrinho</h2>
-      ${cart.length === 0 ? '<p style="padding:20px;text-align:center;color:#999">Carrinho vazio</p>' :
-        cart.map((idx, n) => `
-          <div class="item-row">
-            <div>
-              <div style="font-weight:700">${PRODUCTS[idx].name}</div>
-              <div style="font-size:12px;color:#777">${PRODUCTS[idx].cat}</div>
-            </div>
-            <div style="display:flex;align-items:center;gap:10px">
-              <b>${money(PRODUCTS[idx].price)}</b>
-              <button onclick="removeFromCart(${n})" style="background:#dc3545;color:#fff;border:0;padding:5px 10px;border-radius:15px;cursor:pointer">×</button>
-            </div>
-          </div>
-        `).join('')
-      }
-      ${cart.length > 0 ? `<div class="total">Total: ${money(total())}</div>` : ''}
-      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px">
-        <button class="btn-secondary" onclick="closeCart()">Continuar</button>
-        ${cart.length > 0 ? `<button class="btn-primary" onclick="renderCartStep(2)">Finalizar</button>` : ''}
-      </div>
-    `;
-  }
-  else if(step === 2){
-    box.innerHTML = `
-      <div class="steps">
-        <div class="step active">1 Carrinho</div>
-        <div class="step active">2 Dados</div>
-        <div class="step">3 PIX</div>
-      </div>
-      <h2 style="color:#713f50;margin-bottom:15px">👤 Seus dados</h2>
-      <input class="input" id="cName" placeholder="Nome completo">
-      <input class="input" id="cPhone" placeholder="WhatsApp (11) 99999-9999">
-      <input class="input" id="cEmail" placeholder="E-mail" type="email">
-      <input class="input" id="cAddress" placeholder="Endereço completo">
-      <div class="alert">💡 Pagamento automático via Mercado Pago. QR Code oficial será gerado.</div>
-      <div style="display:flex;gap:10px;justify-content:space-between;margin-top:20px">
-        <button class="btn-secondary" onclick="renderCartStep(1)">Voltar</button>
-        <button class="btn-primary" onclick="gerarPix()">Gerar PIX</button>
-      </div>
-    `;
-  }
-}
-
-function removeFromCart(n){
-  cart.splice(n, 1);
-  saveCart();
-  updateCartCount();
-  renderCartStep(1);
-}
-
-async function gerarPix(){
-  const name = document.getElementById('cName').value.trim();
-  const phone = document.getElementById('cPhone').value.trim();
-  const email = document.getElementById('cEmail').value.trim();
-  const address = document.getElementById('cAddress').value.trim();
-  if(!name || !phone || !address){
-    alert('⚠️ Preencha nome, WhatsApp e endereço!');
-    return;
-  }
-  const box = document.getElementById('cartContent');
-  box.innerHTML = `
-    <div class="success">
-      <div class="loading"></div>
-      <h2 style="color:#713f50;margin-top:20px">Gerando seu PIX...</h2>
-      <p>Aguarde um momento</p>
-    </div>
-  `;
-  const orderId = 'BB' + Date.now().toString().slice(-8);
-  const valor = total();
-  const itemIds = cart.map(i => PRODUCTS[i].id);
-  try {
-    const response = await fetch(`${API_URL}/api/criar-pix`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        orderId: orderId,
-        amount: valor,
-        customerName: name,
-        customerEmail: email,
-        description: `Pedido ${orderId} - ${name}`
-      })
-    });
-    const data = await response.json();
-    if(!response.ok){
-      throw new Error(data.error || 'Erro ao gerar PIX');
-    }
-    const order = {
-      id: orderId,
-      date: new Date().toISOString(),
-      customer: { name, phone, email, address },
-      items: cart.map(i => PRODUCTS[i].name),
-      itemIds: itemIds,
-      total: valor,
-      status: 'Aguardando Pagamento',
-      paymentId: data.paymentId
-    };
-    const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
-    orders.push(order);
-    localStorage.setItem('bb_orders', JSON.stringify(orders));
-    box.innerHTML = `
-      <div class="steps">
-        <div class="step active">1 Carrinho</div>
-        <div class="step active">2 Dados</div>
-        <div class="step active">3 PIX</div>
-      </div>
-      <div class="success">
-        <div class="icon">💳</div>
-        <h2 style="color:#713f50">Pagamento via PIX</h2>
-        <p>Pedido: <b>${orderId}</b></p>
-        <p style="color:#28a745;font-weight:700">✅ QR Code oficial do Mercado Pago</p>
-      </div>
-      <div class="pix-box">
-        <h3 style="color:#713f50;margin-bottom:10px">📱 Escaneie o QR Code com o app do seu banco:</h3>
-        <img src="data:image/png;base64,${data.qrCodeBase64}" class="qr-img" alt="QR Code PIX">
-        <h3 style="color:#713f50;margin:15px 0 10px">💰 Valor: ${money(valor)}</h3>
-        <p style="font-size:13px;color:#555">Ou copie o código PIX:</p>
-        <div class="pix-code" id="pixCodeText">${data.qrCode}</div>
-        <button class="copy-btn" onclick="copiarPix()">📋 Copiar código PIX</button>
-      </div>
-      <div class="alert">
-        ✅ <b>Como pagar:</b><br>
-        1. Abra o app do seu banco<br>
-        2. Escolha "Pagar com PIX"<br>
-        3. Escaneie o QR Code ou cole o código<br>
-        4. Confirme o pagamento<br>
-        <b>5. O pagamento será confirmado automaticamente!</b>
-      </div>
-      <div style="display:flex;gap:10px;justify-content:center;margin-top:20px">
-        <button class="btn-secondary" onclick="closeCart()">Fechar</button>
-      </div>
-    `;
-    verificarPagamento(orderId, itemIds);
-  } catch (error) {
-    box.innerHTML = `
-      <div class="success">
-        <div class="icon">❌</div>
-        <h2 style="color:#dc3545">Erro ao gerar PIX</h2>
-        <p>${error.message}</p>
-        <button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button>
-      </div>
-    `;
-  }
-}
-
-function copiarPix(){
-  const code = document.getElementById('pixCodeText').textContent;
-  navigator.clipboard.writeText(code).then(() => {
-    alert('✅ Código PIX copiado!');
-  }).catch(() => {
-    const ta = document.createElement('textarea');
-    ta.value = code;
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    alert('✅ Código PIX copiado!');
-  });
-}
-
-async function verificarPagamento(orderId, itemIds){
-  let tentativas = 0;
-  const maxTentativas = 60;
-  const interval = setInterval(async () => {
-    tentativas++;
-    try {
-      const response = await fetch(`${API_URL}/api/status/${orderId}`);
-      const data = await response.json();
-      if(data.status === 'approved'){
-        clearInterval(interval);
-        const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
-        const idx = orders.findIndex(o => o.id === orderId);
-        if(idx !== -1){
-          orders[idx].status = 'Pago';
-          orders[idx].paidAt = new Date().toISOString();
-          localStorage.setItem('bb_orders', JSON.stringify(orders));
-        }
-        reduzirEstoque(itemIds);
-        cart = [];
-        saveCart();
-        updateCartCount();
-        const box = document.getElementById('cartContent');
-        box.innerHTML = `
-          <div class="success">
-            <div class="icon">✅</div>
-            <h2 style="color:#28a745">Pagamento Confirmado!</h2>
-            <p>Seu pedido <b>${orderId}</b> foi confirmado.</p>
-            <p style="color:#713f50;font-size:13px;margin-top:10px">📦 Estoque atualizado automaticamente!</p>
-            <button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Voltar ao catálogo</button>
-          </div>
-        `;
-      } else if(tentativas >= maxTentativas){
-        clearInterval(interval);
-      }
-    } catch (error) {
-      console.error('Erro ao verificar:', error);
-    }
-  }, 5000);
-}
-
-render();
+// INICIAR
+renderEdit();
 </script>
 </body>
 </html>
