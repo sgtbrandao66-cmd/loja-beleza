@@ -131,12 +131,10 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
     var customerEmail = req.body.customerEmail;
     var token = req.body.token;
     var installments = req.body.installments;
-    var paymentTypeId = req.body.paymentTypeId;
     
     console.log('Pagamento cartão:', { 
       orderId: orderId, 
-      amount: amount, 
-      paymentTypeId: paymentTypeId,
+      amount: amount,
       installments: installments 
     });
     
@@ -148,13 +146,21 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
       return res.status(400).json({ error: 'Token do cartão faltando' });
     }
     
+    // CORREÇÃO: Primeiro consultamos o token para saber o payment_method_id correto
+    var tokenInfo = await axios.get('https://api.mercadopago.com/v1/card_tokens/' + token, {
+      headers: { 'Authorization': 'Bearer ' + MP_ACCESS_TOKEN }
+    });
+    
+    var paymentMethodId = tokenInfo.data.payment_method_id;
+    console.log('Payment method ID do token:', paymentMethodId);
+    
     var idempotencyKey = 'card-' + orderId + '-' + Date.now();
     
     var response = await axios.post('https://api.mercadopago.com/v1/payments', {
       transaction_amount: parseFloat(amount),
       token: token,
       description: 'Pedido ' + orderId,
-      payment_method_id: paymentTypeId || 'credit_card',
+      payment_method_id: paymentMethodId,
       installments: parseInt(installments) || 1,
       payer: { 
         email: customerEmail || 'cliente@loja.com',
@@ -169,6 +175,25 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
         'X-Idempotency-Key': idempotencyKey
       }
     });
+    
+    var p = response.data;
+    console.log('Pagamento cartão:', p.id, 'Status:', p.status);
+    
+    res.json({
+      success: true,
+      paymentId: p.id,
+      status: p.status,
+      detail: p.status_detail,
+      message: p.message
+    });
+  } catch (error) {
+    console.error('Erro Cartão:', error.response ? error.response.data : error.message);
+    res.status(500).json({ 
+      error: 'Erro ao processar cartão', 
+      details: error.response && error.response.data ? (error.response.data.message || (error.response.data.cause && error.response.data.cause[0] ? error.response.data.cause[0].description : '')) : error.message 
+    });
+  }
+});
     
     var p = response.data;
     console.log('Pagamento cartão:', p.id, 'Status:', p.status);
