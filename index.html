@@ -324,11 +324,27 @@ async function processPayment(){
       box.innerHTML=`<div class="steps"><div class="step active">1</div><div class="step active">2</div><div class="step active">3</div></div><div class="success"><div class="icon">💳</div><h2 style="color:#713f50">Pagamento via PIX</h2><p>Pedido: <b>${orderId}</b></p></div><div class="pix-box"><h3 style="color:#713f50;margin-bottom:10px">📱 Escaneie o QR Code:</h3><img src="data:image/png;base64,${data.qrCodeBase64}" class="qr-img"><h3 style="color:#713f50;margin:15px 0 10px">💰 Valor: ${money(valor)}</h3><div class="pix-code" id="pixCodeText">${data.qrCode}</div><button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('pixCodeText').textContent).then(()=>alert('Copiado!'))">📋 Copiar</button></div><div class="alert">✅ Pague pelo app do banco. Confirmação automática!</div><div style="display:flex;gap:10px;justify-content:center;margin-top:20px"><button class="btn-secondary" onclick="closeCart()">Fechar</button></div>`;
       verificarPagamento(orderId,itemIds);
     } else {
-      const cardNum=document.getElementById('cardNumber')?.value?.replace(/\s/g,'');
-      const cardName=document.getElementById('cardName')?.value?.trim();
-      const cardExp=document.getElementById('cardExpiry')?.value?.trim();
-      const cardCVV=document.getElementById('cardCVV')?.value?.trim();
-      if(!cardNum||!cardName||!cardExp||!cardCVV){alert('⚠️ Preencha todos os dados do cartão!');renderCartStep(2);return;}
+      const cardNumEl=document.getElementById('cardNumber');
+const cardNameEl=document.getElementById('cardName');
+const cardExpEl=document.getElementById('cardExpiry');
+const cardCVVEl=document.getElementById('cardCVV');
+
+if(!cardNumEl || !cardNameEl || !cardExpEl || !cardCVVEl){
+  console.error('Campos do cartão não encontrados! Renderizando novamente...');
+  renderCartStep(2);
+  return;
+}
+
+const cardNum=cardNumEl.value.replace(/\s/g,'');
+const cardName=cardNameEl.value.trim();
+const cardExp=cardExpEl.value.trim();
+const cardCVV=cardCVVEl.value.trim();
+
+if(!cardNum||!cardName||!cardExp||!cardCVV){
+  alert('⚠️ Preencha todos os dados do cartão!\n\nNúmero: '+cardNum.length+' dígitos\nNome: "'+cardName+'"\nValidade: "'+cardExp+'"\nCVV: "'+cardCVV+'"');
+  renderCartStep(2);
+  return;
+}urn;}
       const [expMonth,expYear]=cardExp.split('/');
       box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Validando cartão...</h2></div>`;
       const tokenResp=await fetch(`${API_URL}/api/card-token`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cardNumber:cardNum,expirationMonth:expMonth,expirationYear:'20'+expYear,securityCode:cardCVV,cardholderName:cardName})});
