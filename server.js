@@ -9,10 +9,10 @@ app.use(express.json());
 app.use(express.static('.', { index: 'index.html' }));
 
 var MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN;
-console.log('MP Token:', MP_ACCESS_TOKEN ? '✅ Configurado (' + MP_ACCESS_TOKEN.substring(0, 10) + '...)' : '❌ Faltando');
+console.log('MP Token:', MP_ACCESS_TOKEN ? 'OK (' + MP_ACCESS_TOKEN.substring(0, 10) + '...)' : 'FALTANDO');
 
 app.get('/', function(req, res) {
-  res.json({ status: 'online', message: 'Servidor funcionando!' });
+  res.json({ status: 'online' });
 });
 
 app.post('/api/criar-pix', async function(req, res) {
@@ -55,7 +55,7 @@ app.post('/api/card-token', async function(req, res) {
     var expirationYear = req.body.expirationYear;
     var securityCode = req.body.securityCode;
     var cardholderName = req.body.cardholderName;
-    console.log('Token:', cardNumber ? cardNumber.substring(0,6)+'...' : 'vazio', expirationMonth, expirationYear);
+    console.log('Token:', cardNumber ? cardNumber.substring(0,6) : 'vazio', expirationMonth, expirationYear);
     if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Token faltando' });
     var fullYear = parseInt(expirationYear);
     if (fullYear < 100) fullYear = 2000 + fullYear;
@@ -72,21 +72,28 @@ app.post('/api/card-token', async function(req, res) {
     res.json({ id: response.data.id, status: response.data.status });
   } catch (error) {
     console.error('Erro token:', error.response ? error.response.data : error.message);
-    res.status(500).json({ error: 'Erro ao validar cartão', details: error.response && error.response.data ? error.response.data.message : error.message });
+    res.status(500).json({ error: 'Erro ao validar cartao', details: error.response && error.response.data ? error.response.data.message : error.message });
   }
 });
 
 app.post('/api/criar-pagamento-cartao', async function(req, res) {
   try {
     var orderId = req.body.orderId;
-    var amount = Number(parseFloat(req.body.amount).toFixed(2));
+    var rawAmount = req.body.amount;
     var customerName = req.body.customerName;
     var customerEmail = req.body.customerEmail;
     var token = req.body.token;
     var installments = parseInt(req.body.installments) || 1;
-    console.log('Cartão:', orderId, amount, token ? token.substring(0,10)+'...' : 'vazio');
+    console.log('Cartao:', orderId, 'amount_raw:', rawAmount, typeof rawAmount);
     if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Token faltando' });
     if (!token) return res.status(400).json({ error: 'Token faltando' });
+    var amount = parseFloat(rawAmount);
+    if (isNaN(amount) || amount <= 0) {
+      console.error('Valor invalido:', rawAmount);
+      return res.status(400).json({ error: 'Valor invalido: ' + rawAmount });
+    }
+    amount = Math.round(amount * 100) / 100;
+    console.log('Amount convertido:', amount);
     var tokenInfo = await axios.get('https://api.mercadopago.com/v1/card_tokens/' + token, {
       headers: { 'Authorization': 'Bearer ' + MP_ACCESS_TOKEN }
     });
@@ -109,13 +116,13 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
     console.log('Pagamento:', p.id, p.status);
     res.json({ success: true, paymentId: p.id, status: p.status, detail: p.status_detail, message: p.message });
   } catch (error) {
-    console.error('Erro Cartão:', error.response ? error.response.data : error.message);
-    var errMsg = 'Erro ao processar cartão';
+    console.error('Erro Cartao:', error.response ? error.response.data : error.message);
+    var errMsg = 'Erro ao processar cartao';
     if (error.response && error.response.data) {
       if (error.response.data.message) errMsg = error.response.data.message;
       else if (error.response.data.cause && error.response.data.cause[0]) errMsg = error.response.data.cause[0].description;
     }
-    res.status(500).json({ error: 'Erro ao processar cartão', details: errMsg });
+    res.status(500).json({ error: 'Erro ao processar cartao', details: errMsg });
   }
 });
 
