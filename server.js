@@ -82,6 +82,7 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
     var rawAmount = req.body.amount;
     var customerName = req.body.customerName;
     var customerEmail = req.body.customerEmail;
+    var customerDoc = req.body.customerDoc || '';
     var token = req.body.token;
     var installments = parseInt(req.body.installments) || 1;
     console.log('Cartao:', orderId, 'amount_raw:', rawAmount, typeof rawAmount);
@@ -100,20 +101,26 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
     var paymentMethodId = tokenInfo.data.payment_method_id;
     console.log('Payment method:', paymentMethodId);
     var idempotencyKey = 'card-' + orderId + '-' + Date.now();
+    
+    // Monta o payer com CPF se fornecido
+    var payerData = { 
+      email: customerEmail || 'cliente@loja.com', 
+      first_name: customerName || 'Cliente' 
+    };
+    if (customerDoc && customerDoc.length >= 11) {
+      payerData.identification = {
+        type: 'CPF',
+        number: customerDoc.replace(/\D/g, '')
+      };
+    }
+    
     var response = await axios.post('https://api.mercadopago.com/v1/payments', {
       transaction_amount: amount,
       token: token,
       description: 'Pedido ' + orderId,
       payment_method_id: paymentMethodId,
       installments: installments,
-payer: { 
-  email: customerEmail || 'cliente@loja.com', 
-  first_name: customerName || 'Cliente',
-  identification: {
-    type: 'CPF',
-    number: req.body.customerDoc || ''
-  }
-},
+      payer: payerData,
       external_reference: orderId,
       notification_url: req.protocol + '://' + req.get('host') + '/api/webhook'
     }, {
