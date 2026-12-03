@@ -18,10 +18,10 @@ app.get('/', function(req, res) {
 // ROTA: Criar pagamento PIX
 app.post('/api/criar-pix', async function(req, res) {
   try {
-    const orderId = req.body.orderId;
-    const amount = req.body.amount;
-    const customerName = req.body.customerName;
-    const customerEmail = req.body.customerEmail;
+    var orderId = req.body.orderId;
+    var amount = req.body.amount;
+    var customerName = req.body.customerName;
+    var customerEmail = req.body.customerEmail;
     
     console.log('Recebendo PIX:', { orderId: orderId, amount: amount });
     
@@ -72,86 +72,119 @@ app.post('/api/criar-pix', async function(req, res) {
   }
 });
 
-// ROTA: Criar preferência de pagamento (Checkout Pro)
-app.post('/api/criar-preferencia', async function(req, res) {
+// ROTA: Gerar token do cartão
+app.post('/api/card-token', async function(req, res) {
   try {
-    var orderId = req.body.orderId;
-    var amount = req.body.amount;
-    var customerName = req.body.customerName;
-    var customerEmail = req.body.customerEmail;
-    var items = req.body.items;
+    var cardNumber = req.body.cardNumber;
+    var expirationMonth = req.body.expirationMonth;
+    var expirationYear = req.body.expirationYear;
+    var securityCode = req.body.securityCode;
+    var cardholderName = req.body.cardholderName;
     
-    console.log('Recebendo Checkout Pro:', { orderId: orderId, amount: amount });
+    console.log('Gerando token:', { 
+      cardNumber: cardNumber ? cardNumber.substring(0,6)+'...' : 'vazio',
+      expirationMonth: expirationMonth,
+      expirationYear: expirationYear,
+      securityCode: securityCode ? '***' : 'vazio'
+    });
     
     if (!MP_ACCESS_TOKEN) {
       return res.status(500).json({ error: 'Token não configurado' });
     }
     
-    // Monta os itens para o Mercado Pago
-    var mpItems = [];
-    if (items && items.length > 0) {
-      for (var i = 0; i < items.length; i++) {
-        mpItems.push({
-          title: items[i].title || items[i].name || 'Produto',
-          quantity: items[i].quantity || 1,
-          unit_price: parseFloat(items[i].unit_price || items[i].price || 0),
-          currency_id: 'BRL'
-        });
+    // Garantir ano com 4 dígitos
+    var fullYear = parseInt(expirationYear);
+    if (fullYear < 100) {
+      fullYear = 2000 + fullYear;
+    }
+    
+    var response = await axios.post('https://api.mercadopago.com/v1/card_tokens', {
+      card_number: cardNumber.replace(/\s/g, ''),
+      expiration_month: parseInt(expirationMonth),
+      expiration_year: fullYear,
+      security_code: securityCode,
+      cardholder: { name: cardholderName }
+    }, {
+      headers: { 
+        'Authorization': 'Bearer ' + MP_ACCESS_TOKEN, 
+        'Content-Type': 'application/json' 
       }
+    });
+    
+    console.log('Token criado:', response.data.id);
+    res.json({ id: response.data.id, status: response.data.status });
+  } catch (error) {
+    console.error('Erro token:', error.response ? error.response.data : error.message);
+    res.status(500).json({ 
+      error: 'Erro ao validar cartão', 
+      details: error.response && error.response.data ? error.response.data.message : error.message 
+    });
+  }
+});
+
+// ROTA: Criar pagamento com cartão
+app.post('/api/criar-pagamento-cartao', async function(req, res) {
+  try {
+    var orderId = req.body.orderId;
+    var amount = req.body.amount;
+    var customerName = req.body.customerName;
+    var customerEmail = req.body.customerEmail;
+    var token = req.body.token;
+    var installments = req.body.installments;
+    var paymentTypeId = req.body.paymentTypeId;
+    
+    console.log('Pagamento cartão:', { 
+      orderId: orderId, 
+      amount: amount, 
+      paymentTypeId: paymentTypeId,
+      installments: installments 
+    });
+    
+    if (!MP_ACCESS_TOKEN) {
+      return res.status(500).json({ error: 'Token não configurado' });
     }
     
-    if (mpItems.length === 0) {
-      mpItems.push({
-        title: 'Pedido ' + orderId,
-        quantity: 1,
-        unit_price: parseFloat(amount),
-        currency_id: 'BRL'
-      });
+    if (!token) {
+      return res.status(400).json({ error: 'Token do cartão faltando' });
     }
     
-    var baseUrl = req.headers.origin || 'https://loja-beleza-te2a.onrender.com';
+    var idempotencyKey = 'card-' + orderId + '-' + Date.now();
     
-    var response = await axios.post(
-      'https://api.mercadopago.com/checkout/preferences',
-      {
-        items: mpItems,
-        payer: {
-          name: customerName || 'Cliente',
-          email: customerEmail || 'cliente@loja.com'
-        },
-        external_reference: orderId,
-        back_urls: {
-          success: baseUrl + '/index.html?status=approved&order_id=' + orderId,
-          failure: baseUrl + '/index.html?status=failure&order_id=' + orderId,
-          pending: baseUrl + '/index.html?status=pending&order_id=' + orderId
-        },
-        auto_return: 'approved',
-        notification_url: req.protocol + '://' + req.get('host') + '/api/webhook',
-        statement_descriptor: 'STUDIO RAYCE GOMES'
+    var response = await axios.post('https://api.mercadopago.com/v1/payments', {
+      transaction_amount: parseFloat(amount),
+      token: token,
+      description: 'Pedido ' + orderId,
+      payment_method_id: paymentTypeId || 'credit_card',
+      installments: parseInt(installments) || 1,
+      payer: { 
+        email: customerEmail || 'cliente@loja.com',
+        first_name: customerName || 'Cliente'
       },
-      {
-        headers: {
-          'Authorization': 'Bearer ' + MP_ACCESS_TOKEN,
-          'Content-Type': 'application/json'
-        }
+      external_reference: orderId,
+      notification_url: req.protocol + '://' + req.get('host') + '/api/webhook'
+    }, {
+      headers: { 
+        'Authorization': 'Bearer ' + MP_ACCESS_TOKEN, 
+        'Content-Type': 'application/json',
+        'X-Idempotency-Key': idempotencyKey
       }
-    );
+    });
     
-    var preference = response.data;
-    console.log('Preferência criada:', preference.id);
+    var p = response.data;
+    console.log('Pagamento cartão:', p.id, 'Status:', p.status);
     
     res.json({
       success: true,
-      preferenceId: preference.id,
-      initPoint: preference.init_point,
-      sandboxInitPoint: preference.sandbox_init_point,
-      orderId: orderId
+      paymentId: p.id,
+      status: p.status,
+      detail: p.status_detail,
+      message: p.message
     });
   } catch (error) {
-    console.error('Erro ao criar preferência:', error.response ? error.response.data : error.message);
-    res.status(500).json({
-      error: 'Erro ao criar pagamento',
-      details: error.response && error.response.data ? error.response.data.message : error.message
+    console.error('Erro Cartão:', error.response ? error.response.data : error.message);
+    res.status(500).json({ 
+      error: 'Erro ao processar cartão', 
+      details: error.response && error.response.data ? (error.response.data.message || (error.response.data.cause && error.response.data.cause[0] ? error.response.data.cause[0].description : '')) : error.message 
     });
   }
 });
@@ -167,7 +200,7 @@ app.post('/api/webhook', async function(req, res) {
         headers: { 'Authorization': 'Bearer ' + MP_ACCESS_TOKEN }
       });
       var p = response.data;
-      console.log('Webhook:', p.id, 'Status:', p.status);
+      console.log('Webhook:', p.id, 'Status:', p.status, 'Pedido:', p.external_reference);
     }
     res.status(200).send('OK');
   } catch (error) {
