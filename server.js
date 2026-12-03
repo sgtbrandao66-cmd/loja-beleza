@@ -155,7 +155,7 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
     var idempotencyKey = 'card-' + orderId + '-' + Date.now();
     
     var response = await axios.post('https://api.mercadopago.com/v1/payments', {
-      transaction_amount: parseFloat(amount),
+      transaction_amount: Number(parseFloat(amount).toFixed(2)),
       token: token,
       description: 'Pedido ' + orderId,
       payment_method_id: paymentMethodId,
