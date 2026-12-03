@@ -323,42 +323,27 @@ async function async function processPayment(){
       box.innerHTML=`<div class="steps"><div class="step active">1</div><div class="step active">2</div><div class="step active">3</div></div><div class="success"><div class="icon">💳</div><h2 style="color:#713f50">Pagamento via PIX</h2><p>Pedido: <b>${orderId}</b></p></div><div class="pix-box"><h3 style="color:#713f50;margin-bottom:10px">📱 Escaneie o QR Code:</h3><img src="data:image/png;base64,${data.qrCodeBase64}" class="qr-img"><h3 style="color:#713f50;margin:15px 0 10px">💰 Valor: ${money(valor)}</h3><div class="pix-code" id="pixCodeText">${data.qrCode}</div><button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('pixCodeText').textContent).then(()=>alert('Copiado!'))">📋 Copiar</button></div><div class="alert">✅ Pague pelo app do banco. Confirmação automática!</div><div style="display:flex;gap:10px;justify-content:center;margin-top:20px"><button class="btn-secondary" onclick="closeCart()">Fechar</button></div>`;
       
       // CORREÇÃO 2: Só reduz estoque quando confirmar pagamento
-      verificarPagamento(orderId,itemIds);
-      
-    } else {
-      const cardNum=document.getElementById('cardNumber')?.value?.replace(/\s/g,'');
-      const cardName=document.getElementById('cardName')?.value?.trim();
-      const cardExp=document.getElementById('cardExpiry')?.value?.trim();
-      const cardCVV=document.getElementById('cardCVV')?.value?.trim();
-      if(!cardNum||!cardName||!cardExp||!cardCVV){alert('⚠️ Preencha todos os dados do cartão!');renderCartStep(2);return;}
-      const [expMonth,expYear]=cardExp.split('/');
-      box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Validando cartão...</h2></div>`;
-      const tokenResp=await fetch(`${API_URL}/api/card-token`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cardNumber:cardNum,expirationMonth:expMonth,expirationYear:'20'+expYear,securityCode:cardCVV,cardholderName:cardName})});
-      const tokenData=await tokenResp.json();
-      if(!tokenResp.ok) throw new Error(tokenData.details||'Cartão inválido');
-      box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Processando pagamento...</h2></div>`;
-      const payResp=await fetch(`${API_URL}/api/criar-pagamento-cartao`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId,amount:valor,customerName:name,customerEmail:email,token:tokenData.id,installments:selectedInstallments,paymentTypeId:selectedCardType})});
-      const payData=await payResp.json();
-      if(!payResp.ok) throw new Error(payData.details||'Erro no pagamento');
-      
-      // CORREÇÃO 3: Só reduz estoque se aprovado
-      if(payData.status==='approved'){
-        order.status='Pago';
-        order.paidAt=new Date().toISOString();
-        reduzirEstoque(itemIds); // SÓ AQUI reduz estoque
+     async function verificarPagamento(orderId,itemIds){
+  let tentativas=0;
+  const interval=setInterval(async()=>{
+    tentativas++;
+    try {
+      const r=await fetch(`${API_URL}/api/status/${orderId}`);
+      const d=await r.json();
+      if(d.status==='approved'){
+        clearInterval(interval);
+        const orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');
+        const idx=orders.findIndex(o=>o.id===orderId);
+        if(idx!==-1){
+          orders[idx].status='Pago';
+          orders[idx].paidAt=new Date().toISOString();
+          localStorage.setItem('bb_orders',JSON.stringify(orders));
+          // CORREÇÃO: SÓ REDUZ ESTOQUE QUANDO PAGAR
+          reduzirEstoque(itemIds);
+        }
         cart=[];saveCart();updateCartCount();
-        box.innerHTML=`<div class="success"><div class="icon">✅</div><h2 style="color:#28a745">Pagamento Aprovado!</h2><p>Pedido: <b>${orderId}</b></p><p>💳 ${selectedCardType==='credit_card'?'Crédito':'Débito'} - ${selectedInstallments}x</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>`;
-      } else if(payData.status==='pending'){
-        order.status='Pendente';
-        box.innerHTML=`<div class="success"><div class="icon">⏳</div><h2 style="color:#f0b500">Pagamento Pendente</h2><p>Pedido: <b>${orderId}</b></p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>`;
-      } else {
-        order.status='Cancelado';
-        box.innerHTML=`<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Pagamento Recusado</h2><p>${payData.detail||'Tente outro cartão.'}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
-      }
-      localStorage.setItem('bb_orders',JSON.stringify(orders));
-    }
-  } catch(error){
-    console.error('Erro completo:', error);
-    box.innerHTML=`<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro</h2><p>${error.message}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
-  }
+        document.getElementById('cartContent').innerHTML=`<div class="success"><div class="icon">✅</div><h2 style="color:#28a745">Pagamento Confirmado!</h2><p>Pedido <b>${orderId}</b> confirmado!</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>`;
+      } else if(tentativas>=60) clearInterval(interval);
+    } catch(e){console.error(e);}
+  },5000);
 }
