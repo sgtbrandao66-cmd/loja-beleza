@@ -346,4 +346,26 @@ async function async function processPayment(){
       } else if(tentativas>=60) clearInterval(interval);
     } catch(e){console.error(e);}
   },5000);
+       // CORREÇÃO 4: Remove pedidos pendentes após 3 horas
+function limparPedidosExpirados(){
+  const orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');
+  const agora=Date.now();
+  const ordersValidos=orders.filter(o=>{
+    if(o.status==='Pendente' && o.expiresAt){
+      const expira=new Date(o.expiresAt).getTime();
+      if(agora > expira){
+        // Pedido expirou - cancela e remove
+        console.log('Pedido expirado:', o.id);
+        return false; // Remove da lista
+      }
+    }
+    return true; // Mantém
+  });
+  localStorage.setItem('bb_orders',JSON.stringify(ordersValidos));
+}
+
+// Executa a cada 5 minutos
+setInterval(limparPedidosExpirados, 5*60*1000);
+// Executa também ao carregar a página
+limparPedidosExpirados();
 }
