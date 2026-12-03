@@ -383,15 +383,14 @@ async function processPayment(){
       const payResp=await fetch(`${API_URL}/api/criar-pagamento-cartao`,{
         method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify({
-          orderId:orderId,
-          amount:valor,
-          customerName:name,
-          customerEmail:email,
-          token:tokenData.id,
-          installments:selectedInstallments,
-          paymentTypeId:selectedCardType
-        })
-      });
+  orderId:orderId,
+  amount:parseFloat(valor),
+  customerName:name,
+  customerEmail:email,
+  token:tokenData.id,
+  installments:parseInt(selectedInstallments)||1,
+  paymentTypeId:selectedCardType
+})
       const payData=await payResp.json();
       if(!payResp.ok) throw new Error(payData.details||'Erro no pagamento');
       
