@@ -106,7 +106,14 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
       description: 'Pedido ' + orderId,
       payment_method_id: paymentMethodId,
       installments: installments,
-      payer: { email: customerEmail || 'cliente@loja.com', first_name: customerName || 'Cliente' },
+payer: { 
+  email: customerEmail || 'cliente@loja.com', 
+  first_name: customerName || 'Cliente',
+  identification: {
+    type: 'CPF',
+    number: req.body.customerDoc || ''
+  }
+},
       external_reference: orderId,
       notification_url: req.protocol + '://' + req.get('host') + '/api/webhook'
     }, {
