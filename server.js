@@ -3,12 +3,12 @@ const cors = require('cors');
 const axios = require('axios');
 require('dotenv').config();
 
-const app = express();
+var app = express();
 app.use(cors());
 app.use(express.json());
 app.use(express.static('.', { index: 'index.html' }));
 
-const MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN;
+var MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN;
 console.log('MP Token:', MP_ACCESS_TOKEN ? '✅ Configurado (' + MP_ACCESS_TOKEN.substring(0, 10) + '...)' : '❌ Faltando');
 
 app.get('/', function(req, res) {
@@ -84,15 +84,13 @@ app.post('/api/card-token', async function(req, res) {
     console.log('Gerando token:', { 
       cardNumber: cardNumber ? cardNumber.substring(0,6)+'...' : 'vazio',
       expirationMonth: expirationMonth,
-      expirationYear: expirationYear,
-      securityCode: securityCode ? '***' : 'vazio'
+      expirationYear: expirationYear
     });
     
     if (!MP_ACCESS_TOKEN) {
       return res.status(500).json({ error: 'Token não configurado' });
     }
     
-    // Garantir ano com 4 dígitos
     var fullYear = parseInt(expirationYear);
     if (fullYear < 100) {
       fullYear = 2000 + fullYear;
@@ -146,13 +144,13 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
       return res.status(400).json({ error: 'Token do cartão faltando' });
     }
     
-    // CORREÇÃO: Primeiro consultamos o token para saber o payment_method_id correto
+    // Consulta o token para obter o payment_method_id correto
     var tokenInfo = await axios.get('https://api.mercadopago.com/v1/card_tokens/' + token, {
       headers: { 'Authorization': 'Bearer ' + MP_ACCESS_TOKEN }
     });
     
     var paymentMethodId = tokenInfo.data.payment_method_id;
-    console.log('Payment method ID do token:', paymentMethodId);
+    console.log('Payment method ID:', paymentMethodId);
     
     var idempotencyKey = 'card-' + orderId + '-' + Date.now();
     
@@ -177,7 +175,7 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
     });
     
     var p = response.data;
-    console.log('Pagamento cartão:', p.id, 'Status:', p.status);
+    console.log('Pagamento:', p.id, 'Status:', p.status);
     
     res.json({
       success: true,
@@ -188,28 +186,17 @@ app.post('/api/criar-pagamento-cartao', async function(req, res) {
     });
   } catch (error) {
     console.error('Erro Cartão:', error.response ? error.response.data : error.message);
+    var errMsg = 'Erro ao processar cartão';
+    if (error.response && error.response.data) {
+      if (error.response.data.message) {
+        errMsg = error.response.data.message;
+      } else if (error.response.data.cause && error.response.data.cause[0]) {
+        errMsg = error.response.data.cause[0].description;
+      }
+    }
     res.status(500).json({ 
       error: 'Erro ao processar cartão', 
-      details: error.response && error.response.data ? (error.response.data.message || (error.response.data.cause && error.response.data.cause[0] ? error.response.data.cause[0].description : '')) : error.message 
-    });
-  }
-});
-    
-    var p = response.data;
-    console.log('Pagamento cartão:', p.id, 'Status:', p.status);
-    
-    res.json({
-      success: true,
-      paymentId: p.id,
-      status: p.status,
-      detail: p.status_detail,
-      message: p.message
-    });
-  } catch (error) {
-    console.error('Erro Cartão:', error.response ? error.response.data : error.message);
-    res.status(500).json({ 
-      error: 'Erro ao processar cartão', 
-      details: error.response && error.response.data ? (error.response.data.message || (error.response.data.cause && error.response.data.cause[0] ? error.response.data.cause[0].description : '')) : error.message 
+      details: errMsg
     });
   }
 });
