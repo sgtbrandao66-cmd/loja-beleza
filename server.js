@@ -131,16 +131,32 @@ app.post('/api/card-token', async (req, res) => {
   try {
     const { cardNumber, expirationMonth, expirationYear, securityCode, cardholderName } = req.body;
     
+    console.log('Recebendo token:', { 
+      cardNumber: cardNumber?.substring(0,6)+'...', 
+      expirationMonth, 
+      expirationYear, 
+      securityCode 
+    });
+    
+    // CORREÇÃO: Garantir que o ano tenha 4 dígitos
+    let fullYear = parseInt(expirationYear);
+    if (fullYear < 100) {
+      fullYear = 2000 + fullYear;
+    }
+    
+    console.log('Ano convertido:', fullYear);
+    
     const response = await axios.post('https://api.mercadopago.com/v1/card_tokens', {
       card_number: cardNumber.replace(/\s/g, ''),
       expiration_month: parseInt(expirationMonth),
-      expiration_year: parseInt(expirationYear),
+      expiration_year: fullYear,
       security_code: securityCode,
       cardholder: { name: cardholderName }
     }, {
       headers: { 'Authorization': 'Bearer ' + MP_ACCESS_TOKEN, 'Content-Type': 'application/json' }
     });
     
+    console.log('Token criado:', response.data.id);
     res.json({ id: response.data.id, status: response.data.status });
   } catch (error) {
     console.error('Erro token:', error.response?.data);
