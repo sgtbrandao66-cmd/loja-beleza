@@ -83,23 +83,11 @@ nav a:hover{color:#713f50}
 </style>
 </head>
 <body>
-
 <div class="top-bar">🚚 Frete grátis PAC acima de R$ 299,00 • Enviamos para todo o Brasil</div>
-
 <header>
 <div class="logo">
-  <svg width="45" height="45" viewBox="0 0 100 100" style="flex-shrink:0">
-    <defs><linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#FFD700"/><stop offset="50%" style="stop-color:#FFA500"/><stop offset="100%" style="stop-color:#DAA520"/></linearGradient></defs>
-    <path d="M50 50 C30 20, 10 30, 15 50 C10 70, 30 80, 50 50" fill="url(#gold)" stroke="#B8860B" stroke-width="1"/>
-    <path d="M50 50 C70 20, 90 30, 85 50 C90 70, 70 80, 50 50" fill="url(#gold)" stroke="#B8860B" stroke-width="1"/>
-    <ellipse cx="50" cy="50" rx="3" ry="15" fill="#B8860B"/>
-    <line x1="50" y1="35" x2="45" y2="25" stroke="#B8860B" stroke-width="1.5"/><line x1="50" y1="35" x2="55" y2="25" stroke="#B8860B" stroke-width="1.5"/>
-    <circle cx="45" cy="23" r="2" fill="#FFD700"/><circle cx="55" cy="23" r="2" fill="#FFD700"/>
-  </svg>
-  <div class="logo-text">
-    <span class="logo-main">Studio Rayce Gomes</span>
-    <span class="logo-sub">make</span>
-  </div>
+<svg width="45" height="45" viewBox="0 0 100 100" style="flex-shrink:0"><defs><linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" style="stop-color:#FFD700"/><stop offset="50%" style="stop-color:#FFA500"/><stop offset="100%" style="stop-color:#DAA520"/></linearGradient></defs><path d="M50 50 C30 20, 10 30, 15 50 C10 70, 30 80, 50 50" fill="url(#gold)" stroke="#B8860B" stroke-width="1"/><path d="M50 50 C70 20, 90 30, 85 50 C90 70, 70 80, 50 50" fill="url(#gold)" stroke="#B8860B" stroke-width="1"/><ellipse cx="50" cy="50" rx="3" ry="15" fill="#B8860B"/><line x1="50" y1="35" x2="45" y2="25" stroke="#B8860B" stroke-width="1.5"/><line x1="50" y1="35" x2="55" y2="25" stroke="#B8860B" stroke-width="1.5"/><circle cx="45" cy="23" r="2" fill="#FFD700"/><circle cx="55" cy="23" r="2" fill="#FFD700"/></svg>
+<div class="logo-text"><span class="logo-main">Studio Rayce Gomes</span><span class="logo-sub">make</span></div>
 </div>
 <nav>
 <a onclick="filterCat('Todas')">Loja</a>
@@ -110,23 +98,18 @@ nav a:hover{color:#713f50}
 </nav>
 <button class="cart-btn" onclick="openCart()">🛒 <span id="cartCount">0</span></button>
 </header>
-
 <main class="wrap">
 <section class="hero"><h1>Studio Rayce Gomes</h1><p>Produtos de beleza selecionados com carinho para você ✨</p></section>
 <input id="search" class="search-bar" placeholder="🔎 Buscar produto..." oninput="render()">
 <div class="filters" id="filters"></div>
 <div id="grid" class="grid"></div>
 </main>
-
 <div class="cartbar" onclick="openCart()">🛒 <span id="cartCount2">0</span> itens</div>
-
 <div class="modal" id="cartModal"><div class="box"><button class="close" onclick="closeCart()">×</button><div id="cartContent"></div></div></div>
 <div class="modal" id="authModal"><div class="box"><button class="close" onclick="closeAuth()">×</button><div id="authTabsContainer"></div><div id="authContent"></div></div></div>
-
 <script>
-const API_URL = 'https://loja-beleza-te2a.onrender.com';
-
-const DEFAULT_PRODUCTS = [
+var API_URL='https://loja-beleza-te2a.onrender.com';
+var DEFAULT_PRODUCTS=[
 {"id":1,"cat":"Corpo e Perfumaria","name":"Hidratante corporal Bio Instinto Vanilla 400 ml","price":24.99,"stock":1,"img":"","emoji":"🧴"},
 {"id":2,"cat":"Corpo e Perfumaria","name":"Hidratante corporal Bio Instinto Melancia 400 ml","price":24.99,"stock":1,"img":"","emoji":"🍉"},
 {"id":3,"cat":"Corpo e Perfumaria","name":"Hidratante corporal Bio Instinto Framboesa 400 ml","price":24.99,"stock":1,"img":"","emoji":"🍓"},
@@ -150,314 +133,49 @@ const DEFAULT_PRODUCTS = [
 {"id":21,"cat":"Maquiagem","name":"Máscara de cílios Jummy JL 3","price":19.99,"stock":3,"img":"","emoji":"👁️"},
 {"id":22,"cat":"Maquiagem","name":"Base líquida matte Febella","price":29.99,"stock":1,"img":"","emoji":"💄"}
 ];
-
-let PRODUCTS = JSON.parse(localStorage.getItem('srg_products')) || DEFAULT_PRODUCTS;
-const savedStock = JSON.parse(localStorage.getItem('bb_stock') || 'null');
-if(savedStock) PRODUCTS.forEach(p => { if(savedStock[p.id] !== undefined) p.stock = savedStock[p.id]; });
-function saveStock(){ const s={}; PRODUCTS.forEach(p=>s[p.id]=p.stock); localStorage.setItem('bb_stock',JSON.stringify(s)); }
-function reduzirEstoque(ids){ ids.forEach(id=>{ const p=PRODUCTS.find(x=>x.id===id); if(p&&p.stock>0)p.stock--; }); saveStock(); render(); }
-
-let cart = JSON.parse(localStorage.getItem('bb_cart')||'[]');
-let category = 'Todas';
-let currentUser = JSON.parse(localStorage.getItem('srg_user')||'null');
-let selectedPayment = 'pix';
-let selectedInstallments = 1;
-let selectedCardType = 'credit_card';
-let savedCardData = { number: '', name: '', expiry: '', cvv: '' };
-
-function money(n){ return 'R$ '+Number(n).toFixed(2).replace('.',','); }
-function saveCart(){ localStorage.setItem('bb_cart',JSON.stringify(cart)); }
-function total(){ let s=0; cart.forEach(i=>{ if(PRODUCTS[i]) s+=PRODUCTS[i].price; }); return s; }
-
-// AUTH
-function getUsers(){ return JSON.parse(localStorage.getItem('srg_users')||'[]'); }
-function saveUsers(u){ localStorage.setItem('srg_users',JSON.stringify(u)); }
-function renderAuthArea(){
-  const a=document.getElementById('authArea');
-  if(currentUser) a.innerHTML=`<div class="user-badge" onclick="event.stopPropagation();openAuth('profile')">👤 ${currentUser.name.split(' ')[0]}</div>`;
-  else a.innerHTML=`<button class="login-btn" onclick="openAuth('login')">Entrar / Cadastrar</button>`;
-}
-function openAuth(mode){
-  document.getElementById('authModal').classList.add('show');
-  if(currentUser){ document.getElementById('authTabsContainer').innerHTML=''; renderProfile(); }
-  else {
-    document.getElementById('authTabsContainer').innerHTML=`<div class="auth-tabs"><div class="auth-tab ${mode==='login'?'active':''}" id="tabLogin" onclick="showAuthTab('login')">Entrar</div><div class="auth-tab ${mode==='register'?'active':''}" id="tabRegister" onclick="showAuthTab('register')">Cadastrar</div></div>`;
-    showAuthTab(mode||'login');
-  }
-}
-function closeAuth(){ document.getElementById('authModal').classList.remove('show'); }
-function showAuthTab(tab){
-  document.getElementById('tabLogin').classList.toggle('active',tab==='login');
-  document.getElementById('tabRegister').classList.toggle('active',tab==='register');
-  const c=document.getElementById('authContent');
-  if(tab==='login') c.innerHTML=`<h2 style="color:#713f50;margin-bottom:15px">Entrar</h2><input class="input" id="loginEmail" placeholder="E-mail" type="email"><input class="input" id="loginPassword" placeholder="Senha" type="password"><button class="btn-primary" style="width:100%;margin-top:10px" onclick="doLogin()">Entrar</button>`;
-  else c.innerHTML=`<h2 style="color:#713f50;margin-bottom:15px">Cadastrar</h2><input class="input" id="regName" placeholder="Nome"><input class="input" id="regEmail" placeholder="E-mail" type="email"><input class="input" id="regPhone" placeholder="WhatsApp"><input class="input" id="regAddress" placeholder="Endereço"><input class="input" id="regPassword" placeholder="Senha" type="password"><button class="btn-primary" style="width:100%;margin-top:10px" onclick="doRegister()">Cadastrar</button>`;
-}
-function renderProfile(){
-  const orders=JSON.parse(localStorage.getItem('bb_orders')||'[]').filter(o=>o.customer.email===currentUser.email);
-  document.getElementById('authContent').innerHTML=`<h2 style="color:#713f50;margin-bottom:15px">👤 Minha Conta</h2><div style="background:#faf7f5;padding:15px;border-radius:10px;margin-bottom:20px"><p><b>Nome:</b> ${currentUser.name}</p><p><b>Email:</b> ${currentUser.email}</p><p><b>WhatsApp:</b> ${currentUser.phone}</p><p><b>Endereço:</b> ${currentUser.address}</p></div><h3 style="color:#713f50;margin-bottom:10px">📦 Meus Pedidos (${orders.length})</h3><div class="order-history">${orders.length===0?'<p style="color:#999;text-align:center;padding:20px">Nenhum pedido</p>':orders.slice().reverse().map(o=>`<div class="order-item"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>${o.id}</b><span style="color:${o.status==='Pago'?'#28a745':o.status==='Pendente'?'#f0b500':'#dc3545'}">${o.status}</span></div><div style="font-size:13px;color:#555">💰 ${money(o.total)} • 📅 ${new Date(o.date).toLocaleString('pt-BR')}<br>🛍️ ${o.items.join(', ')}</div></div>`).join('')}</div><button style="width:100%;margin-top:20px;background:#dc3545;color:#fff;border:0;padding:12px;border-radius:25px;cursor:pointer;font-weight:700" onclick="doLogout()">Sair</button>`;
-}
-function doRegister(){
-  const n=document.getElementById('regName').value.trim(),e=document.getElementById('regEmail').value.trim().toLowerCase(),ph=document.getElementById('regPhone').value.trim(),ad=document.getElementById('regAddress').value.trim(),pw=document.getElementById('regPassword').value;
-  if(!n||!e||!ph||!ad||!pw){alert('Preencha tudo!');return;}
-  if(!e.includes('@')){alert('Email inválido!');return;}
-  const users=getUsers();
-  if(users.find(u=>u.email===e)){alert('Email já cadastrado!');return;}
-  const nu={name:n,email:e,phone:ph,address:ad,password:pw};
-  users.push(nu);saveUsers(users);currentUser=nu;localStorage.setItem('srg_user',JSON.stringify(nu));renderAuthArea();closeAuth();alert('✅ Conta criada!');
-}
-function doLogin(){
-  const e=document.getElementById('loginEmail').value.trim().toLowerCase(),pw=document.getElementById('loginPassword').value;
-  if(!e||!pw){alert('Preencha tudo!');return;}
-  const u=getUsers().find(x=>x.email===e&&x.password===pw);
-  if(!u){alert('Email ou senha incorretos!');return;}
-  currentUser=u;localStorage.setItem('srg_user',JSON.stringify(u));renderAuthArea();closeAuth();alert('✅ Login realizado!');
-}
-function doLogout(){ currentUser=null;localStorage.removeItem('srg_user');renderAuthArea();closeAuth();alert('👋 Saiu da conta.'); }
-
-// LOJA
-function render(){
-  const q=document.getElementById('search').value.toLowerCase();
-  const cats=['Todas',...new Set(PRODUCTS.map(p=>p.cat))];
-  document.getElementById('filters').innerHTML=cats.map(c=>`<button class="filter ${category===c?'on':''}" onclick="filterCat('${c}')">${c}</button>`).join('');
-  const arr=PRODUCTS.filter(p=>(category==='Todas'||p.cat===category)&&p.name.toLowerCase().includes(q));
-  document.getElementById('grid').innerHTML=arr.length?arr.map(p=>{
-    const sc=p.stock<=1?'stock-low':'';
-    let ih='',eh='';
-    if(p.img&&p.img.trim()!==''){ih=`<img src="${p.img}" alt="${p.name}" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';">`;eh=`<span style="display:none">${p.emoji||'📦'}</span>`;}
-    else eh=`<span>${p.emoji||'📦'}</span>`;
-    return `<div class="card"><div class="img-container">${ih}${eh}</div><div class="info"><div class="cat">${p.cat}</div><div class="name">${p.name}</div><div class="price">${money(p.price)}</div><div class="stock ${sc}">${p.stock>0?(p.stock<=1?'⚠️ Último!':'✓ Em estoque ('+p.stock+')'):'✗ Esgotado'}</div><button class="add" onclick="addToCart(${p.id})" ${p.stock<1?'disabled':''}>${p.stock<1?'Esgotado':'Adicionar ao carrinho'}</button></div></div>`;
-  }).join(''):'<p style="text-align:center;padding:40px;color:#999;grid-column:1/-1">Nenhum produto.</p>';
-  updateCartCount();renderAuthArea();
-}
+var PRODUCTS=JSON.parse(localStorage.getItem('srg_products'))||DEFAULT_PRODUCTS;
+var savedStock=JSON.parse(localStorage.getItem('bb_stock')||'null');
+if(savedStock)PRODUCTS.forEach(function(p){if(savedStock[p.id]!==undefined)p.stock=savedStock[p.id];});
+function saveStock(){var s={};PRODUCTS.forEach(function(p){s[p.id]=p.stock;});localStorage.setItem('bb_stock',JSON.stringify(s));}
+function reduzirEstoque(ids){ids.forEach(function(id){var p=PRODUCTS.find(function(x){return x.id===id;});if(p&&p.stock>0)p.stock--;});saveStock();render();}
+var cart=JSON.parse(localStorage.getItem('bb_cart')||'[]');
+var category='Todas';
+var currentUser=JSON.parse(localStorage.getItem('srg_user')||'null');
+var selectedPayment='pix';
+var selectedInstallments=1;
+var selectedCardType='credit_card';
+var savedCardData={number:'',name:'',expiry:'',cvv:''};
+function money(n){return'R$ '+Number(n).toFixed(2).replace('.',',');}
+function saveCart(){localStorage.setItem('bb_cart',JSON.stringify(cart));}
+function total(){var s=0;cart.forEach(function(i){if(PRODUCTS[i])s+=PRODUCTS[i].price;});return s;}
+function getUsers(){return JSON.parse(localStorage.getItem('srg_users')||'[]');}
+function saveUsers(u){localStorage.setItem('srg_users',JSON.stringify(u));}
+function renderAuthArea(){var a=document.getElementById('authArea');if(currentUser)a.innerHTML='<div class="user-badge" onclick="event.stopPropagation();openAuth(\'profile\')">👤 '+currentUser.name.split(' ')[0]+'</div>';else a.innerHTML='<button class="login-btn" onclick="openAuth(\'login\')">Entrar / Cadastrar</button>';}
+function openAuth(mode){document.getElementById('authModal').classList.add('show');if(currentUser){document.getElementById('authTabsContainer').innerHTML='';renderProfile();}else{document.getElementById('authTabsContainer').innerHTML='<div class="auth-tabs"><div class="auth-tab '+(mode==='login'?'active':'')+'" id="tabLogin" onclick="showAuthTab(\'login\')">Entrar</div><div class="auth-tab '+(mode==='register'?'active':'')+'" id="tabRegister" onclick="showAuthTab(\'register\')">Cadastrar</div></div>';showAuthTab(mode||'login');}}
+function closeAuth(){document.getElementById('authModal').classList.remove('show');}
+function showAuthTab(tab){document.getElementById('tabLogin').classList.toggle('active',tab==='login');document.getElementById('tabRegister').classList.toggle('active',tab==='register');var c=document.getElementById('authContent');if(tab==='login')c.innerHTML='<h2 style="color:#713f50;margin-bottom:15px">Entrar</h2><input class="input" id="loginEmail" placeholder="E-mail" type="email"><input class="input" id="loginPassword" placeholder="Senha" type="password"><button class="btn-primary" style="width:100%;margin-top:10px" onclick="doLogin()">Entrar</button>';else c.innerHTML='<h2 style="color:#713f50;margin-bottom:15px">Cadastrar</h2><input class="input" id="regName" placeholder="Nome"><input class="input" id="regEmail" placeholder="E-mail" type="email"><input class="input" id="regPhone" placeholder="WhatsApp"><input class="input" id="regAddress" placeholder="Endereço"><input class="input" id="regPassword" placeholder="Senha" type="password"><button class="btn-primary" style="width:100%;margin-top:10px" onclick="doRegister()">Cadastrar</button>';}
+function renderProfile(){var orders=JSON.parse(localStorage.getItem('bb_orders')||'[]').filter(function(o){return o.customer.email===currentUser.email;});document.getElementById('authContent').innerHTML='<h2 style="color:#713f50;margin-bottom:15px">👤 Minha Conta</h2><div style="background:#faf7f5;padding:15px;border-radius:10px;margin-bottom:20px"><p><b>Nome:</b> '+currentUser.name+'</p><p><b>Email:</b> '+currentUser.email+'</p><p><b>WhatsApp:</b> '+currentUser.phone+'</p><p><b>Endereço:</b> '+currentUser.address+'</p></div><h3 style="color:#713f50;margin-bottom:10px">📦 Meus Pedidos ('+orders.length+')</h3><div class="order-history">'+(orders.length===0?'<p style="color:#999;text-align:center;padding:20px">Nenhum pedido</p>':orders.slice().reverse().map(function(o){return'<div class="order-item"><div style="display:flex;justify-content:space-between;margin-bottom:8px"><b>'+o.id+'</b><span style="color:'+(o.status==='Pago'?'#28a745':o.status==='Pendente'?'#f0b500':'#dc3545')+'">'+o.status+'</span></div><div style="font-size:13px;color:#555">💰 '+money(o.total)+' • 📅 '+new Date(o.date).toLocaleString('pt-BR')+'<br>🛍️ '+o.items.join(', ')+'</div></div>';}).join(''))+'</div><button style="width:100%;margin-top:20px;background:#dc3545;color:#fff;border:0;padding:12px;border-radius:25px;cursor:pointer;font-weight:700" onclick="doLogout()">Sair</button>';}
+function doRegister(){var n=document.getElementById('regName').value.trim(),e=document.getElementById('regEmail').value.trim().toLowerCase(),ph=document.getElementById('regPhone').value.trim(),ad=document.getElementById('regAddress').value.trim(),pw=document.getElementById('regPassword').value;if(!n||!e||!ph||!ad||!pw){alert('Preencha tudo!');return;}if(!e.includes('@')){alert('Email inválido!');return;}var users=getUsers();if(users.find(function(u){return u.email===e;})){alert('Email já cadastrado!');return;}var nu={name:n,email:e,phone:ph,address:ad,password:pw};users.push(nu);saveUsers(users);currentUser=nu;localStorage.setItem('srg_user',JSON.stringify(nu));renderAuthArea();closeAuth();alert('✅ Conta criada!');}
+function doLogin(){var e=document.getElementById('loginEmail').value.trim().toLowerCase(),pw=document.getElementById('loginPassword').value;if(!e||!pw){alert('Preencha tudo!');return;}var u=getUsers().find(function(x){return x.email===e&&x.password===pw;});if(!u){alert('Email ou senha incorretos!');return;}currentUser=u;localStorage.setItem('srg_user',JSON.stringify(u));renderAuthArea();closeAuth();alert('✅ Login realizado!');}
+function doLogout(){currentUser=null;localStorage.removeItem('srg_user');renderAuthArea();closeAuth();alert('👋 Saiu da conta.');}
+function render(){var q=document.getElementById('search').value.toLowerCase();var cats=['Todas'];PRODUCTS.forEach(function(p){if(cats.indexOf(p.cat)===-1)cats.push(p.cat);});document.getElementById('filters').innerHTML=cats.map(function(c){return'<button class="filter '+(category===c?'on':'')+'" onclick="filterCat(\''+c+'\')">'+c+'</button>';}).join('');var arr=PRODUCTS.filter(function(p){return(category==='Todas'||p.cat===category)&&p.name.toLowerCase().includes(q);});document.getElementById('grid').innerHTML=arr.length?arr.map(function(p){var sc=p.stock<=1?'stock-low':'';var ih='',eh='';if(p.img&&p.img.trim()!==''){ih='<img src="'+p.img+'" alt="'+p.name+'" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\';">';eh='<span style="display:none">'+(p.emoji||'📦')+'</span>';}else eh='<span>'+(p.emoji||'📦')+'</span>';return'<div class="card"><div class="img-container">'+ih+eh+'</div><div class="info"><div class="cat">'+p.cat+'</div><div class="name">'+p.name+'</div><div class="price">'+money(p.price)+'</div><div class="stock '+sc+'">'+(p.stock>0?(p.stock<=1?'⚠️ Último!':'✓ Em estoque ('+p.stock+')'):'✗ Esgotado')+'</div><button class="add" onclick="addToCart('+p.id+')" '+(p.stock<1?'disabled':'')+'>'+(p.stock<1?'Esgotado':'Adicionar ao carrinho')+'</button></div></div>';}).join(''):'<p style="text-align:center;padding:40px;color:#999;grid-column:1/-1">Nenhum produto.</p>';updateCartCount();renderAuthArea();}
 function filterCat(c){category=c;render();}
-function addToCart(id){
-  const idx=PRODUCTS.findIndex(p=>p.id===id);if(idx===-1)return;
-  const qty=cart.filter(i=>i===idx).length;
-  if(qty>=PRODUCTS[idx].stock){alert('⚠️ Estoque insuficiente!');return;}
-  cart.push(idx);saveCart();updateCartCount();
-  const b=event.target,o=b.textContent;b.textContent='✓ Adicionado!';b.style.background='#28a745';
-  setTimeout(()=>{b.textContent=o;b.style.background='';},1000);
-}
+function addToCart(id){var idx=PRODUCTS.findIndex(function(p){return p.id===id;});if(idx===-1)return;var qty=cart.filter(function(i){return i===idx;}).length;if(qty>=PRODUCTS[idx].stock){alert('⚠️ Estoque insuficiente!');return;}cart.push(idx);saveCart();updateCartCount();var b=event.target,o=b.textContent;b.textContent='✓ Adicionado!';b.style.background='#28a745';setTimeout(function(){b.textContent=o;b.style.background='';},1000);}
 function updateCartCount(){document.getElementById('cartCount').textContent=cart.length;document.getElementById('cartCount2').textContent=cart.length;}
 function openCart(){renderCartStep(1);document.getElementById('cartModal').classList.add('show');}
 function closeCart(){document.getElementById('cartModal').classList.remove('show');}
-
-function renderCartStep(step){
-  const box=document.getElementById('cartContent');
-  if(step===1){
-    box.innerHTML=`<h2 style="color:#713f50;margin-bottom:15px">🛒 Carrinho</h2>${cart.length===0?'<p style="padding:20px;text-align:center;color:#999">Vazio</p>':cart.map((idx,n)=>`<div class="item-row"><div><div style="font-weight:700">${PRODUCTS[idx].name}</div><div style="font-size:12px;color:#777">${PRODUCTS[idx].cat}</div></div><div style="display:flex;align-items:center;gap:10px"><b>${money(PRODUCTS[idx].price)}</b><button onclick="removeFromCart(${n})" style="background:#dc3545;color:#fff;border:0;padding:5px 10px;border-radius:15px;cursor:pointer">×</button></div></div>`).join('')}${cart.length>0?`<div class="total">Total: ${money(total())}</div>`:''}<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px"><button class="btn-secondary" onclick="closeCart()">Continuar</button>${cart.length>0?`<button class="btn-primary" onclick="renderCartStep(2)">Finalizar</button>`:''}</div>`;
-  } else if(step===2){
-    const nv=currentUser?currentUser.name:'',pv=currentUser?currentUser.phone:'',ev=currentUser?currentUser.email:'',av=currentUser?currentUser.address:'';
-    const valor=total();
-    const pixSel=selectedPayment==='pix'?'selected':'';
-    const cardSel=selectedPayment==='card'?'selected':'';
-    
-    let paymentContent='';
-    if(selectedPayment==='pix'){
-      paymentContent=`<div class="alert" style="background:#d4edda;border-left-color:#28a745">✅ <b>PIX selecionado</b><br>QR Code será gerado automaticamente.</div>`;
-    } else {
-      const creditSel=selectedCardType==='credit_card'?'selected':'';
-      const debitSel=selectedCardType==='debit_card'?'selected':'';
-      let instHtml='';
-      for(let i=1;i<=12;i++){
-        const pv2=(valor/i).toFixed(2).replace('.',',');
-        const sel=selectedInstallments===i?'selected':'';
-        const label=i===1?`1x de R$ ${pv2} (à vista)`:`${i}x de R$ ${pv2}`;
-        instHtml+=`<div class="installment-opt ${sel}" onclick="selectInstallments(${i})">${label}</div>`;
-      }
-      paymentContent=`<div class="card-form">
-        <div class="secure-badge">🔒 Pagamento seguro processado pelo Mercado Pago. Seus dados estão protegidos.</div>
-        <h3 style="color:#713f50;margin-bottom:10px">Tipo de Cartão:</h3>
-        <div class="payment-options">
-          <div class="payment-opt ${creditSel}" onclick="selectCardType('credit_card')"><span class="icon">💳</span>Crédito</div>
-          <div class="payment-opt ${debitSel}" onclick="selectCardType('debit_card')"><span class="icon">💳</span>Débito</div>
-        </div>
-        <h3 style="color:#713f50;margin:15px 0 10px">Dados do Cartão:</h3>
-        <input class="input" id="cardNumber" placeholder="Número do cartão" maxlength="19" value="${savedCardData.number}" oninput="formatCard(this); savedCardData.number=this.value;">
-        <input class="input" id="cardName" placeholder="Nome no cartão" value="${savedCardData.name}" oninput="savedCardData.name=this.value;">
-        <div class="card-row">
-          <input class="input" id="cardExpiry" placeholder="MM/AA" maxlength="5" value="${savedCardData.expiry}" oninput="formatExpiry(this); savedCardData.expiry=this.value;">
-          <input class="input" id="cardCVV" placeholder="CVV" maxlength="4" value="${savedCardData.cvv}" oninput="savedCardData.cvv=this.value;">
-        </div>
-        <h4 style="margin:15px 0 10px;color:#713f50">Parcelamento:</h4>
-        <div>${instHtml}</div>
-      </div>`;
-    }
-    
-    box.innerHTML=`<div class="steps"><div class="step active">1 Carrinho</div><div class="step active">2 Pagamento</div><div class="step">3 Confirmar</div></div><h2 style="color:#713f50;margin-bottom:15px">💰 Forma de Pagamento</h2>${currentUser?`<div class="alert" style="background:#d4edda;border-left-color:#28a745">✅ Logado como <b>${currentUser.name}</b></div>`:''}<div class="payment-options"><div class="payment-opt ${pixSel}" onclick="selectPayment('pix')"><span class="icon">📱</span>PIX</div><div class="payment-opt ${cardSel}" onclick="selectPayment('card')"><span class="icon">💳</span>Cartão</div></div>${paymentContent}<h3 style="color:#713f50;margin:20px 0 10px">👤 Seus dados</h3><input class="input" id="cName" placeholder="Nome completo" value="${nv}"><input class="input" id="cPhone" placeholder="WhatsApp" value="${pv}"><input class="input" id="cEmail" placeholder="E-mail" type="email" value="${ev}"><input class="input" id="cAddress" placeholder="Endereço" value="${av}"><div style="display:flex;gap:10px;justify-content:space-between;margin-top:20px"><button class="btn-secondary" onclick="renderCartStep(1)">Voltar</button><button class="btn-primary" onclick="processPayment()">Pagar ${money(valor)}</button></div>`;
-  }
-}
-
-function selectPayment(m){ selectedPayment=m; renderCartStep(2); }
-function selectCardType(t){ selectedCardType=t; selectedInstallments=1; renderCartStep(2); }
-function selectInstallments(n){ selectedInstallments=n; renderCartStep(2); }
-function formatCard(el){ el.value=el.value.replace(/\D/g,'').replace(/(\d{4})(?=\d)/g,'$1 ').trim(); }
-function formatExpiry(el){ el.value=el.value.replace(/\D/g,'').replace(/(\d{2})(\d)/,'$1/$2').substring(0,5); }
+function renderCartStep(step){var box=document.getElementById('cartContent');if(step===1){box.innerHTML='<h2 style="color:#713f50;margin-bottom:15px">🛒 Carrinho</h2>'+(cart.length===0?'<p style="padding:20px;text-align:center;color:#999">Vazio</p>':cart.map(function(idx,n){return'<div class="item-row"><div><div style="font-weight:700">'+PRODUCTS[idx].name+'</div><div style="font-size:12px;color:#777">'+PRODUCTS[idx].cat+'</div></div><div style="display:flex;align-items:center;gap:10px"><b>'+money(PRODUCTS[idx].price)+'</b><button onclick="removeFromCart('+n+')" style="background:#dc3545;color:#fff;border:0;padding:5px 10px;border-radius:15px;cursor:pointer">×</button></div></div>';}).join(''))+(cart.length>0?'<div class="total">Total: '+money(total())+'</div>':'')+'<div style="display:flex;gap:10px;justify-content:flex-end;margin-top:20px"><button class="btn-secondary" onclick="closeCart()">Continuar</button>'+(cart.length>0?'<button class="btn-primary" onclick="renderCartStep(2)">Finalizar</button>':'')+'</div>';}else if(step===2){var nv=currentUser?currentUser.name:'',pv=currentUser?currentUser.phone:'',ev=currentUser?currentUser.email:'',av=currentUser?currentUser.address:'';var valor=total();var pixSel=selectedPayment==='pix'?'selected':'';var cardSel=selectedPayment==='card'?'selected':'';var paymentContent='';if(selectedPayment==='pix'){paymentContent='<div class="alert" style="background:#d4edda;border-left-color:#28a745">✅ <b>PIX selecionado</b><br>QR Code será gerado automaticamente.</div>';}else{var creditSel=selectedCardType==='credit_card'?'selected':'';var debitSel=selectedCardType==='debit_card'?'selected':'';var instHtml='';for(var i=1;i<=12;i++){var pv2=(valor/i).toFixed(2).replace('.',',');var sel=selectedInstallments===i?'selected':'';var label=i===1?'1x de R$ '+pv2+' (à vista)':i+'x de R$ '+pv2;instHtml+='<div class="installment-opt '+sel+'" onclick="selectInstallments('+i+')">'+label+'</div>';}paymentContent='<div class="card-form"><div class="secure-badge">🔒 Pagamento seguro processado pelo Mercado Pago.</div><h3 style="color:#713f50;margin-bottom:10px">Tipo de Cartão:</h3><div class="payment-options"><div class="payment-opt '+creditSel+'" onclick="selectCardType(\'credit_card\')"><span class="icon">💳</span>Crédito</div><div class="payment-opt '+debitSel+'" onclick="selectCardType(\'debit_card\')"><span class="icon">💳</span>Débito</div></div><h3 style="color:#713f50;margin:15px 0 10px">Dados do Cartão:</h3><input class="input" id="cardNumber" placeholder="Número do cartão" maxlength="19" value="'+savedCardData.number+'" oninput="formatCard(this);savedCardData.number=this.value;"><input class="input" id="cardName" placeholder="Nome no cartão" value="'+savedCardData.name+'" oninput="savedCardData.name=this.value;"><div class="card-row"><input class="input" id="cardExpiry" placeholder="MM/AA" maxlength="5" value="'+savedCardData.expiry+'" oninput="formatExpiry(this);savedCardData.expiry=this.value;"><input class="input" id="cardCVV" placeholder="CVV" maxlength="4" value="'+savedCardData.cvv+'" oninput="savedCardData.cvv=this.value;"></div><h4 style="margin:15px 0 10px;color:#713f50">Parcelamento:</h4><div>'+instHtml+'</div></div>';}box.innerHTML='<div class="steps"><div class="step active">1 Carrinho</div><div class="step active">2 Pagamento</div><div class="step">3 Confirmar</div></div><h2 style="color:#713f50;margin-bottom:15px">💰 Forma de Pagamento</h2>'+(currentUser?'<div class="alert" style="background:#d4edda;border-left-color:#28a745">✅ Logado como <b>'+currentUser.name+'</b></div>':'')+'<div class="payment-options"><div class="payment-opt '+pixSel+'" onclick="selectPayment(\'pix\')"><span class="icon">📱</span>PIX</div><div class="payment-opt '+cardSel+'" onclick="selectPayment(\'card\')"><span class="icon">💳</span>Cartão</div></div>'+paymentContent+'<h3 style="color:#713f50;margin:20px 0 10px">👤 Seus dados</h3><input class="input" id="cName" placeholder="Nome completo" value="'+nv+'"><input class="input" id="cPhone" placeholder="WhatsApp" value="'+pv+'"><input class="input" id="cEmail" placeholder="E-mail" type="email" value="'+ev+'"><input class="input" id="cAddress" placeholder="Endereço" value="'+av+'"><div style="display:flex;gap:10px;justify-content:space-between;margin-top:20px"><button class="btn-secondary" onclick="renderCartStep(1)">Voltar</button><button class="btn-primary" onclick="processPayment()">Pagar '+money(valor)+'</button></div>';}}
+function selectPayment(m){selectedPayment=m;renderCartStep(2);}
+function selectCardType(t){selectedCardType=t;selectedInstallments=1;renderCartStep(2);}
+function selectInstallments(n){selectedInstallments=n;renderCartStep(2);}
+function formatCard(el){el.value=el.value.replace(/\D/g,'').replace(/(\d{4})(?=\d)/g,'$1 ').trim();}
+function formatExpiry(el){el.value=el.value.replace(/\D/g,'').replace(/(\d{2})(\d)/,'$1/$2').substring(0,5);}
 function removeFromCart(n){cart.splice(n,1);saveCart();updateCartCount();renderCartStep(1);}
-
-// PAGAMENTO
-async function processPayment(){
-  const name=document.getElementById('cName')?.value?.trim();
-  const phone=document.getElementById('cPhone')?.value?.trim();
-  const email=document.getElementById('cEmail')?.value?.trim();
-  const address=document.getElementById('cAddress')?.value?.trim();
-  if(!name||!phone||!address){alert('⚠️ Preencha nome, WhatsApp e endereço!');return;}
-
-  const box=document.getElementById('cartContent');
-  box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Processando...</h2></div>`;
-
-  const orderId='BB'+Date.now().toString().slice(-8);
-  const valor=total();
-  const itemIds=cart.map(i=>PRODUCTS[i].id);
-
-  const order={
-    id:orderId,
-    date:new Date().toISOString(),
-    expiresAt:new Date(Date.now()+3*60*60*1000).toISOString(),
-    customer:{name,phone,email,address},
-    items:cart.map(i=>PRODUCTS[i].name),
-    itemIds:itemIds,
-    total:valor,
-    status:'Pendente',
-    paymentMethod:selectedPayment==='pix'?'PIX':'Cartão'
-  };
-  const orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');
-  orders.push(order);
-  localStorage.setItem('bb_orders',JSON.stringify(orders));
-
-  try {
-    if(selectedPayment==='pix'){
-      console.log('Processando PIX:', {orderId, valor});
-      const response=await fetch(`${API_URL}/api/criar-pix`,{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({orderId,amount:valor,customerName:name,customerEmail:email})
-      });
-      console.log('Resposta PIX status:', response.status);
-      const data=await response.json();
-      console.log('Resposta PIX data:', data);
-      if(!response.ok) throw new Error(data.error || data.details || 'Erro ao gerar PIX');
-      if(!data.qrCodeBase64) throw new Error('QR Code não gerado');
-      order.paymentId=data.paymentId;
-      localStorage.setItem('bb_orders',JSON.stringify(orders));
-      box.innerHTML=`<div class="steps"><div class="step active">1</div><div class="step active">2</div><div class="step active">3</div></div><div class="success"><div class="icon">💳</div><h2 style="color:#713f50">Pagamento via PIX</h2><p>Pedido: <b>${orderId}</b></p></div><div class="pix-box"><h3 style="color:#713f50;margin-bottom:10px">📱 Escaneie o QR Code:</h3><img src="data:image/png;base64,${data.qrCodeBase64}" class="qr-img"><h3 style="color:#713f50;margin:15px 0 10px">💰 Valor: ${money(valor)}</h3><div class="pix-code" id="pixCodeText">${data.qrCode}</div><button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById('pixCodeText').textContent).then(()=>alert('Copiado!'))">📋 Copiar</button></div><div class="alert">✅ Pague pelo app do banco. Confirmação automática!</div><div style="display:flex;gap:10px;justify-content:center;margin-top:20px"><button class="btn-secondary" onclick="closeCart()">Fechar</button></div>`;
-      verificarPagamento(orderId,itemIds);
-    } else {
-      // CARTÃO - Usa Checkout API direto (sem redirecionar para MP)
-      const cardNum=savedCardData.number.replace(/\s/g,'');
-      const cardName=savedCardData.name.trim();
-      const cardExp=savedCardData.expiry.trim();
-      const cardCVV=savedCardData.cvv.trim();
-
-      console.log('Dados do cartão:', {cardNum: cardNum.substring(0,6)+'...', cardName, cardExp, cardCVV});
-
-      if(!cardNum||!cardName||!cardExp||!cardCVV){
-        alert('⚠️ Preencha todos os dados do cartão!');
-        renderCartStep(2);
-        return;
-      }
-
-      const [expMonth,expYear]=cardExp.split('/');
-      
-      // Passo 1: Gerar token do cartão
-      box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Validando cartão...</h2></div>`;
-      
-      const tokenResp=await fetch(`${API_URL}/api/card-token`,{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-          cardNumber:cardNum,
-          expirationMonth:parseInt(expMonth),
-          expirationYear:parseInt(expYear.length===2 ? '20'+expYear : expYear),
-          securityCode:cardCVV,
-          cardholderName:cardName
-        })
-      });
-      const tokenData=await tokenResp.json();
-      if(!tokenResp.ok) throw new Error(tokenData.details||'Cartão inválido');
-      
-      console.log('Token gerado:', tokenData.id);
-      
-      // Passo 2: Criar pagamento
-      box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Processando pagamento...</h2></div>`;
-      
-      const payResp=await fetch(`${API_URL}/api/criar-pagamento-cartao`,{
-        method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({
-  orderId:orderId,
-  amount:parseFloat(valor),
-  customerName:name,
-  customerEmail:email,
-  token:tokenData.id,
-  installments:parseInt(selectedInstallments)||1,
-  paymentTypeId:selectedCardType
-})
-      const payData=await payResp.json();
-      if(!payResp.ok) throw new Error(payData.details||'Erro no pagamento');
-      
-      console.log('Pagamento:', payData.status, payData.detail);
-      
-      if(payData.status==='approved'){
-        order.status='Pago';
-        order.paidAt=new Date().toISOString();
-        reduzirEstoque(itemIds);
-        cart=[];saveCart();updateCartCount();
-        box.innerHTML=`<div class="success"><div class="icon">✅</div><h2 style="color:#28a745">Pagamento Aprovado!</h2><p>Pedido: <b>${orderId}</b></p><p>💳 ${selectedCardType==='credit_card'?'Crédito':'Débito'} - ${selectedInstallments}x</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>`;
-      } else if(payData.status==='pending'){
-        order.status='Pendente';
-        box.innerHTML=`<div class="success"><div class="icon">⏳</div><h2 style="color:#f0b500">Pagamento Pendente</h2><p>Pedido: <b>${orderId}</b></p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>`;
-      } else {
-        order.status='Cancelado';
-        box.innerHTML=`<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Pagamento Recusado</h2><p>${payData.detail||'Tente outro cartão.'}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
-      }
-      localStorage.setItem('bb_orders',JSON.stringify(orders));
-    }
-  } catch(error){
-    console.error('Erro completo:', error);
-    box.innerHTML=`<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro</h2><p>${error.message}</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>`;
-  }
-}
-
-// VERIFICAR PAGAMENTO PIX
-async function verificarPagamento(orderId,itemIds){
-  let tentativas=0;
-  const interval=setInterval(async()=>{
-    tentativas++;
-    try {
-      const r=await fetch(`${API_URL}/api/status/${orderId}`);
-      const d=await r.json();
-      if(d.status==='approved'){
-        clearInterval(interval);
-        const orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');
-        const idx=orders.findIndex(o=>o.id===orderId);
-        if(idx!==-1){
-          orders[idx].status='Pago';
-          orders[idx].paidAt=new Date().toISOString();
-          localStorage.setItem('bb_orders',JSON.stringify(orders));
-          reduzirEstoque(itemIds);
-        }
-        cart=[];saveCart();updateCartCount();
-        document.getElementById('cartContent').innerHTML=`<div class="success"><div class="icon">✅</div><h2 style="color:#28a745">Pagamento Confirmado!</h2><p>Pedido <b>${orderId}</b> confirmado!</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>`;
-      } else if(tentativas>=60) clearInterval(interval);
-    } catch(e){console.error(e);}
-  },5000);
-}
-
-// LIMPAR PEDIDOS EXPIRADOS
-function limparPedidosExpirados(){
-  const orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');
-  const agora=Date.now();
-  const ordersValidos=orders.filter(o=>{
-    if(o.status==='Pendente' && o.expiresAt){
-      const expira=new Date(o.expiresAt).getTime();
-      if(agora > expira) return false;
-    }
-    return true;
-  });
-  localStorage.setItem('bb_orders',JSON.stringify(ordersValidos));
-}
-setInterval(limparPedidosExpirados, 5*60*1000);
+async function processPayment(){var name=document.getElementById('cName')?document.getElementById('cName').value.trim():'';var phone=document.getElementById('cPhone')?document.getElementById('cPhone').value.trim():'';var email=document.getElementById('cEmail')?document.getElementById('cEmail').value.trim():'';var address=document.getElementById('cAddress')?document.getElementById('cAddress').value.trim():'';if(!name||!phone||!address){alert('⚠️ Preencha nome, WhatsApp e endereço!');return;}var box=document.getElementById('cartContent');box.innerHTML='<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Processando...</h2></div>';var orderId='BB'+Date.now().toString().slice(-8);var valor=total();var itemIds=cart.map(function(i){return PRODUCTS[i].id;});var order={id:orderId,date:new Date().toISOString(),expiresAt:new Date(Date.now()+3*60*60*1000).toISOString(),customer:{name:name,phone:phone,email:email,address:address},items:cart.map(function(i){return PRODUCTS[i].name;}),itemIds:itemIds,total:valor,status:'Pendente',paymentMethod:selectedPayment==='pix'?'PIX':'Cartão'};var orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');orders.push(order);localStorage.setItem('bb_orders',JSON.stringify(orders));try{if(selectedPayment==='pix'){console.log('PIX:',orderId,valor);var response=await fetch(API_URL+'/api/criar-pix',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId:orderId,amount:valor,customerName:name,customerEmail:email})});console.log('Resposta:',response.status);var data=await response.json();console.log('Data:',data);if(!response.ok)throw new Error(data.error||data.details||'Erro ao gerar PIX');if(!data.qrCodeBase64)throw new Error('QR Code não gerado');order.paymentId=data.paymentId;localStorage.setItem('bb_orders',JSON.stringify(orders));box.innerHTML='<div class="steps"><div class="step active">1</div><div class="step active">2</div><div class="step active">3</div></div><div class="success"><div class="icon">💳</div><h2 style="color:#713f50">Pagamento via PIX</h2><p>Pedido: <b>'+orderId+'</b></p></div><div class="pix-box"><h3 style="color:#713f50;margin-bottom:10px">📱 Escaneie o QR Code:</h3><img src="data:image/png;base64,'+data.qrCodeBase64+'" class="qr-img"><h3 style="color:#713f50;margin:15px 0 10px">💰 Valor: '+money(valor)+'</h3><div class="pix-code" id="pixCodeText">'+data.qrCode+'</div><button class="copy-btn" onclick="navigator.clipboard.writeText(document.getElementById(\'pixCodeText\').textContent).then(function(){alert(\'Copiado!\');})">📋 Copiar</button></div><div class="alert">✅ Pague pelo app do banco. Confirmação automática!</div><div style="display:flex;gap:10px;justify-content:center;margin-top:20px"><button class="btn-secondary" onclick="closeCart()">Fechar</button></div>';verificarPagamento(orderId,itemIds);}else{var cardNum=savedCardData.number.replace(/\s/g,'');var cardName=savedCardData.name.trim();var cardExp=savedCardData.expiry.trim();var cardCVV=savedCardData.cvv.trim();console.log('Cartão:',cardNum.substring(0,6)+'...',cardName,cardExp,cardCVV);if(!cardNum||!cardName||!cardExp||!cardCVV){alert('⚠️ Preencha todos os dados do cartão!');renderCartStep(2);return;}var parts=cardExp.split('/');var expMonth=parts[0];var expYear=parts[1];box.innerHTML='<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Validando cartão...</h2></div>';var tokenResp=await fetch(API_URL+'/api/card-token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cardNumber:cardNum,expirationMonth:parseInt(expMonth),expirationYear:expYear.length===2?'20'+expYear:expYear,securityCode:cardCVV,cardholderName:cardName})});var tokenData=await tokenResp.json();if(!tokenResp.ok)throw new Error(tokenData.details||'Cartão inválido');console.log('Token:',tokenData.id);box.innerHTML='<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Processando pagamento...</h2></div>';var payResp=await fetch(API_URL+'/api/criar-pagamento-cartao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId:orderId,amount:parseFloat(valor.toFixed(2)),customerName:name,customerEmail:email,token:tokenData.id,installments:parseInt(selectedInstallments)||1,paymentTypeId:selectedCardType})});var payData=await payResp.json();if(!payResp.ok)throw new Error(payData.details||'Erro no pagamento');console.log('Pagamento:',payData.status,payData.detail);if(payData.status==='approved'){order.status='Pago';order.paidAt=new Date().toISOString();reduzirEstoque(itemIds);cart=[];saveCart();updateCartCount();box.innerHTML='<div class="success"><div class="icon">✅</div><h2 style="color:#28a745">Pagamento Aprovado!</h2><p>Pedido: <b>'+orderId+'</b></p><p>💳 '+(selectedCardType==='credit_card'?'Crédito':'Débito')+' - '+selectedInstallments+'x</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>';}else if(payData.status==='pending'){order.status='Pendente';box.innerHTML='<div class="success"><div class="icon">⏳</div><h2 style="color:#f0b500">Pagamento Pendente</h2><p>Pedido: <b>'+orderId+'</b></p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>';}else{order.status='Cancelado';box.innerHTML='<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Pagamento Recusado</h2><p>'+(payData.detail||'Tente outro cartão.')+'</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>';}localStorage.setItem('bb_orders',JSON.stringify(orders));}}catch(error){console.error('Erro:',error);box.innerHTML='<div class="success"><div class="icon">❌</div><h2 style="color:#dc3545">Erro</h2><p>'+error.message+'</p><button class="btn-primary" onclick="renderCartStep(2)" style="margin-top:20px">Tentar novamente</button></div>';}}
+async function verificarPagamento(orderId,itemIds){var tentativas=0;var interval=setInterval(async function(){tentativas++;try{var r=await fetch(API_URL+'/api/status/'+orderId);var d=await r.json();if(d.status==='approved'){clearInterval(interval);var orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');var idx=orders.findIndex(function(o){return o.id===orderId;});if(idx!==-1){orders[idx].status='Pago';orders[idx].paidAt=new Date().toISOString();localStorage.setItem('bb_orders',JSON.stringify(orders));reduzirEstoque(itemIds);}cart=[];saveCart();updateCartCount();document.getElementById('cartContent').innerHTML='<div class="success"><div class="icon">✅</div><h2 style="color:#28a745">Pagamento Confirmado!</h2><p>Pedido <b>'+orderId+'</b> confirmado!</p><button class="btn-primary" onclick="closeCart()" style="margin-top:20px">Fechar</button></div>';}else if(tentativas>=60)clearInterval(interval);}catch(e){console.error(e);}},5000);}
+function limparPedidosExpirados(){var orders=JSON.parse(localStorage.getItem('bb_orders')||'[]');var agora=Date.now();var ordersValidos=orders.filter(function(o){if(o.status==='Pendente'&&o.expiresAt){var expira=new Date(o.expiresAt).getTime();if(agora>expira)return false;}return true;});localStorage.setItem('bb_orders',JSON.stringify(ordersValidos));}
+setInterval(limparPedidosExpirados,5*60*1000);
 limparPedidosExpirados();
-
 render();
 </script>
 </body>
