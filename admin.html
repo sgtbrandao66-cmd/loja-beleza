@@ -20,6 +20,7 @@ header{background:#fff;padding:18px 5%;display:flex;justify-content:space-betwee
 .btn-success{background:#28a745;color:#fff}
 .btn-danger{background:#dc3545;color:#fff}
 .btn-warning{background:#f0b500;color:#fff}
+.btn-sm{padding:6px 12px;font-size:12px}
 .wrap{max-width:1200px;margin:0 auto;padding:30px 20px}
 h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
 .tabs{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap}
@@ -27,11 +28,11 @@ h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
 .tab.active{background:#713f50;color:#fff;border-color:#713f50}
 .panel{display:none}
 .panel.active{display:block}
-.card{background:#fff;padding:20px;border-radius:15px;margin:12px 0;box-shadow:0 3px 15px #00000008;border-left:4px solid #713f50;display:flex;justify-content:space-between;align-items:center}
+.card{background:#fff;padding:20px;border-radius:15px;margin:12px 0;box-shadow:0 3px 15px #00000008;border-left:4px solid #713f50;display:flex;justify-content:space-between;align-items:center;gap:15px}
 .card-info{flex:1}
 .card-id{font-weight:700;font-size:16px;color:#713f50}
 .card-details{font-size:13px;color:#555;margin-top:5px}
-.card-status{font-weight:700;font-size:14px}
+.card-status{font-weight:700;font-size:14px;white-space:nowrap}
 .status-pago{color:#28a745}
 .status-pendente{color:#f0b500}
 .status-cancelado{color:#dc3545}
@@ -48,7 +49,7 @@ h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
 .form-group label{display:block;margin-bottom:5px;font-weight:600;font-size:13px}
 .form-group input,.form-group select{width:100%;padding:10px;border:1px solid #e9e1dd;border-radius:8px}
 .alert-box{background:#fff3cd;border-left:4px solid #f0b500;padding:15px;border-radius:10px;margin:15px 0;font-size:13px}
-@media(max-width:600px){.prod-card{flex-direction:column}.card{flex-direction:column;gap:10px}}
+@media(max-width:600px){.prod-card{flex-direction:column}.card{flex-direction:column;align-items:flex-start}}
 </style>
 </head>
 <body>
@@ -102,7 +103,7 @@ h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
 </select></div>
 <div class="form-group"><label>Preço (R$)</label><input id="newPrice" type="number" step="0.01" placeholder="29.99"></div>
 <div class="form-group"><label>Estoque Inicial</label><input id="newStock" type="number" value="1"></div>
-<div class="form-group"><label>URL da Imagem (opcional)</label><input id="newImg" placeholder="https://... ou deixe vazio para usar emoji"></div>
+<div class="form-group"><label>URL da Imagem (opcional)</label><input id="newImg" placeholder="https://... ou deixe vazio"></div>
 <div class="form-group"><label>Emoji (se não tiver imagem)</label><input id="newEmoji" placeholder="💄"></div>
 <button class="btn btn-success" onclick="addProduct()">💾 Salvar Produto</button>
 </div>
@@ -113,10 +114,11 @@ h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
 <div class="alert-box">
 <b>⚙️ Gerenciamento de Pedidos Pendentes:</b><br><br>
 🔄 <b>Automático:</b> Pedidos pendentes são removidos automaticamente após 3 horas.<br>
-🗑️ <b>Manual:</b> Use o botão abaixo para remover todos os pedidos pendentes agora.
+🗑️ <b>Manual (todos):</b> Use o botão abaixo para remover todos os pedidos pendentes.<br>
+❌ <b>Individual:</b> Cada pedido pendente tem um botão "Remover" ao lado.
 </div>
 <div style="margin:15px 0">
-<button class="btn btn-danger" onclick="removerPendentes()" style="padding:12px 25px">🗑️ Remover Todos os Pedidos Pendentes</button>
+<button class="btn btn-danger" onclick="removerTodosPendentes()" style="padding:12px 25px">🗑️ Remover TODOS os Pedidos Pendentes</button>
 </div>
 <div id="ordersList"></div>
 </div>
@@ -169,7 +171,7 @@ function renderEdit(){
         <span class="label-sm" style="margin-top:5px">URL da Imagem:</span>
         <input class="input-sm" placeholder="Cole o link da foto..." value="${p.img||''}" onchange="updateField(${i},'img',this.value)">
         <div style="margin-top:10px">
-          <button class="btn btn-danger" style="padding:5px 10px;font-size:11px" onclick="deleteProduct(${i})">🗑️ Excluir</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteProduct(${i})">🗑️ Excluir</button>
         </div>
       </div>
     </div>
@@ -180,7 +182,6 @@ function renderEdit(){
 function updateField(index, field, value){
   if(field === 'price' || field === 'stock') value = parseFloat(value);
   PRODUCTS[index][field] = value;
-  // Sincroniza estoque com a loja
   if(field === 'stock'){
     const stockData = {};
     PRODUCTS.forEach(p => stockData[p.id] = p.stock);
@@ -225,7 +226,7 @@ function showTab(name, el){
   document.getElementById('panel-'+name).classList.add('active');
 }
 
-// PEDIDOS
+// PEDIDOS - COM REMOÇÃO INDIVIDUAL
 function renderOrders(){
   const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
   const list = document.getElementById('ordersList');
@@ -235,9 +236,12 @@ function renderOrders(){
     return;
   }
   
-  list.innerHTML = orders.slice().reverse().map(o => {
+  list.innerHTML = orders.slice().reverse().map((o, reverseIdx) => {
+    // Encontrar o índice original no array
+    const originalIdx = orders.length - 1 - reverseIdx;
     const statusClass = o.status==='Pago'?'status-pago':o.status==='Pendente'?'status-pendente':'status-cancelado';
     const statusText = o.status==='Pago'?'✅ Pago':o.status==='Pendente'?'⏳ Pendente':'❌ Cancelado';
+    const canRemove = o.status === 'Pendente';
     
     return `
       <div class="card">
@@ -249,14 +253,17 @@ function renderOrders(){
             ${o.expiresAt ? '<br>⏰ Expira: ' + new Date(o.expiresAt).toLocaleString('pt-BR') : ''}
           </div>
         </div>
-        <div class="card-status ${statusClass}">${statusText}</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <div class="card-status ${statusClass}">${statusText}</div>
+          ${canRemove ? `<button class="btn btn-danger btn-sm" onclick="removerPedidoIndividual('${o.id}')">❌ Remover</button>` : ''}
+        </div>
       </div>
     `;
   }).join('');
 }
 
-// REMOVER PEDIDOS PENDENTES (MANUAL)
-function removerPendentes(){
+// REMOVER TODOS OS PENDENTES
+function removerTodosPendentes(){
   const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
   const pendentes = orders.filter(o => o.status === 'Pendente');
   
@@ -273,6 +280,32 @@ function removerPendentes(){
   localStorage.setItem('bb_orders', JSON.stringify(restantes));
   
   alert(`✅ ${pendentes.length} pedido(s) pendente(s) removido(s)!`);
+  renderOrders();
+}
+
+// REMOVER PEDIDO INDIVIDUAL
+function removerPedidoIndividual(orderId){
+  const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+  const order = orders.find(o => o.id === orderId);
+  
+  if(!order){
+    alert('Pedido não encontrado!');
+    return;
+  }
+  
+  if(order.status !== 'Pendente'){
+    alert('Apenas pedidos pendentes podem ser removidos individualmente!');
+    return;
+  }
+  
+  if(!confirm(`Remover o pedido ${orderId}?\n\nCliente: ${order.customer.name}\nValor: ${money(order.total)}`)){
+    return;
+  }
+  
+  const restantes = orders.filter(o => o.id !== orderId);
+  localStorage.setItem('bb_orders', JSON.stringify(restantes));
+  
+  alert(`✅ Pedido ${orderId} removido!`);
   renderOrders();
 }
 
@@ -293,9 +326,7 @@ function limparPendentesAutomatico(){
   localStorage.setItem('bb_orders', JSON.stringify(restantes));
 }
 
-// Executa automático a cada 5 minutos
 setInterval(limparPendentesAutomatico, 5 * 60 * 1000);
-// Executa ao carregar
 limparPendentesAutomatico();
 
 // INICIAR
