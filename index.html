@@ -343,8 +343,10 @@ async function processPayment(){
 
       const [expMonth,expYear]=cardExp.split('/');
       box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Validando cartão...</h2></div>`;
-      const tokenResp=await fetch(`${API_URL}/api/card-token`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cardNumber:cardNum,expirationMonth:expMonth,expirationYear:'20'+expYear,securityCode:cardCVV,cardholderName:cardName})});
-      const tokenData=await tokenResp.json();
+// CORREÇÃO: Ano deve ter 4 dígitos
+const fullYear = expYear.length === 2 ? '20' + expYear : expYear;
+console.log('Enviando token:', {cardNum: cardNum.substring(0,6)+'...', expMonth, fullYear, cardCVV});
+const tokenResp=await fetch(`${API_URL}/api/card-token`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cardNumber:cardNum,expirationMonth:parseInt(expMonth),expirationYear:parseInt(fullYear),securityCode:cardCVV,cardholderName:cardName})});      const tokenData=await tokenResp.json();
       if(!tokenResp.ok) throw new Error(tokenData.details||'Cartão inválido');
       box.innerHTML=`<div class="success"><div class="loading"></div><h2 style="color:#713f50;margin-top:20px">Processando pagamento...</h2></div>`;
       const payResp=await fetch(`${API_URL}/api/criar-pagamento-cartao`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({orderId,amount:valor,customerName:name,customerEmail:email,token:tokenData.id,installments:selectedInstallments,paymentTypeId:selectedCardType})});
