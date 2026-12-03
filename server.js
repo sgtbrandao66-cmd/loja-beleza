@@ -9,7 +9,7 @@ app.use(express.json());
 app.use(express.static('.', { index: 'index.html' }));
 
 const MP_ACCESS_TOKEN = process.env.MP_ACCESS_TOKEN;
-console.log('MP Token:', MP_ACCESS_TOKEN ? '✅ Configurado' : '❌ Faltando');
+console.log('MP Token:', MP_ACCESS_TOKEN ? '✅ Configurado (' + MP_ACCESS_TOKEN.substring(0, 10) + '...)' : '❌ Faltando');
 
 app.get('/', (req, res) => {
   res.json({ status: 'online', message: 'Servidor funcionando!' });
@@ -19,58 +19,96 @@ app.get('/', (req, res) => {
 app.post('/api/criar-pix', async (req, res) => {
   try {
     const { orderId, amount, customerName, customerEmail } = req.body;
-    if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Token faltando' });
+    
+    console.log('Recebendo PIX:', { orderId, amount, customerName });
+    
+    if (!MP_ACCESS_TOKEN) {
+      console.error('Token MP não configurado!');
+      return res.status(500).json({ error: 'Token não configurado' });
+    }
+    
+    if (!orderId || !amount) {
+      console.error('Dados faltando:', { orderId, amount });
+      return res.status(400).json({ error: 'Dados incompletos' });
+    }
     
     const emailValido = (customerEmail && customerEmail.includes('@')) ? customerEmail : 'pagamento@loja.com';
     
+    // CORREÇÃO: Gerar idempotency key válido
+    const idempotencyKey = 'pix-' + orderId + '-' + Date.now();
+    
+    console.log('Enviando para MP com idempotency:', idempotencyKey);
+    
     const response = await axios.post('https://api.mercadopago.com/v1/payments', {
       transaction_amount: parseFloat(amount),
-      description: `Pedido ${orderId}`,
+      description: 'Pedido ' + orderId,
       payment_method_id: 'pix',
-      payer: { email: emailValido, first_name: customerName || 'Cliente' },
+      payer: { 
+        email: emailValido, 
+        first_name: customerName || 'Cliente' 
+      },
       external_reference: orderId
     }, {
-      headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }
+      headers: { 
+        'Authorization': 'Bearer ' + MP_ACCESS_TOKEN, 
+        'Content-Type': 'application/json',
+        'X-Idempotency-Key': idempotencyKey
+      }
     });
     
     const p = response.data;
+    console.log('PIX criado:', p.id, 'Status:', p.status);
+    
     res.json({
-      success: true, paymentId: p.id, status: p.status,
+      success: true, 
+      paymentId: p.id, 
+      status: p.status,
       qrCodeBase64: p.point_of_interaction?.transaction_data?.qr_code_base64,
       qrCode: p.point_of_interaction?.transaction_data?.qr_code
     });
   } catch (error) {
-    console.error('Erro PIX:', error.response?.data);
-    res.status(500).json({ error: 'Erro ao gerar PIX', details: error.response?.data?.message });
+    console.error('Erro PIX:', error.response?.data || error.message);
+    res.status(500).json({ 
+      error: 'Erro ao gerar PIX', 
+      details: error.response?.data?.message || error.message 
+    });
   }
 });
 
-// ROTA: Criar pagamento com CARTÃO (Crédito, Débito, Pré-pago)
+// ROTA: Criar pagamento com CARTÃO
 app.post('/api/criar-pagamento-cartao', async (req, res) => {
   try {
     const { orderId, amount, customerName, customerEmail, token, installments, paymentTypeId } = req.body;
-    if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Token faltando' });
     
-    console.log('Criando pagamento cartão:', { orderId, amount, paymentTypeId, installments });
+    console.log('Cartão:', { orderId, amount, paymentTypeId, installments });
+    
+    if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Token faltando' });
+    if (!token) return res.status(400).json({ error: 'Token do cartão faltando' });
+    
+    const idempotencyKey = 'card-' + orderId + '-' + Date.now();
     
     const response = await axios.post('https://api.mercadopago.com/v1/payments', {
       transaction_amount: parseFloat(amount),
-      token: token, // Token do cartão gerado no frontend
-      description: `Pedido ${orderId}`,
-      payment_method_id: paymentTypeId || 'credit_card', // 'credit_card' ou 'debit_card'
+      token: token,
+      description: 'Pedido ' + orderId,
+      payment_method_id: paymentTypeId || 'credit_card',
       installments: parseInt(installments) || 1,
       payer: { 
         email: customerEmail || 'cliente@loja.com',
         first_name: customerName || 'Cliente'
       },
       external_reference: orderId,
-      notification_url: `${req.protocol}://${req.get('host')}/api/webhook`
+      notification_url: req.protocol + '://' + req.get('host') + '/api/webhook'
     }, {
-      headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }
+      headers: { 
+        'Authorization': 'Bearer ' + MP_ACCESS_TOKEN, 
+        'Content-Type': 'application/json',
+        'X-Idempotency-Key': idempotencyKey
+      }
     });
     
     const p = response.data;
-    console.log('Pagamento criado:', p.id, 'Status:', p.status);
+    console.log('Pagamento cartão:', p.id, 'Status:', p.status);
     
     res.json({
       success: true,
@@ -88,7 +126,7 @@ app.post('/api/criar-pagamento-cartao', async (req, res) => {
   }
 });
 
-// ROTA: Gerar token do cartão (seguro - dados não passam pelo servidor)
+// ROTA: Gerar token do cartão
 app.post('/api/card-token', async (req, res) => {
   try {
     const { cardNumber, expirationMonth, expirationYear, securityCode, cardholderName } = req.body;
@@ -100,7 +138,7 @@ app.post('/api/card-token', async (req, res) => {
       security_code: securityCode,
       cardholder: { name: cardholderName }
     }, {
-      headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}`, 'Content-Type': 'application/json' }
+      headers: { 'Authorization': 'Bearer ' + MP_ACCESS_TOKEN, 'Content-Type': 'application/json' }
     });
     
     res.json({ id: response.data.id, status: response.data.status });
@@ -116,11 +154,11 @@ app.post('/api/webhook', async (req, res) => {
     const { data, type } = req.body;
     if (type === 'payment') {
       const paymentId = data.id;
-      const response = await axios.get(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
-        headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}` }
+      const response = await axios.get('https://api.mercadopago.com/v1/payments/' + paymentId, {
+        headers: { 'Authorization': 'Bearer ' + MP_ACCESS_TOKEN }
       });
       const p = response.data;
-      console.log(`Webhook: Pagamento ${p.id} - Status: ${p.status} - Pedido: ${p.external_reference}`);
+      console.log('Webhook:', p.id, 'Status:', p.status, 'Pedido:', p.external_reference);
     }
     res.status(200).send('OK');
   } catch (error) {
@@ -132,7 +170,7 @@ app.post('/api/webhook', async (req, res) => {
 app.get('/api/status/:orderId', async (req, res) => {
   try {
     const response = await axios.get('https://api.mercadopago.com/v1/payments/search', {
-      headers: { 'Authorization': `Bearer ${MP_ACCESS_TOKEN}` },
+      headers: { 'Authorization': 'Bearer ' + MP_ACCESS_TOKEN },
       params: { external_reference: req.params.orderId }
     });
     const payments = response.data.results;
@@ -145,4 +183,4 @@ app.get('/api/status/:orderId', async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Servidor na porta ${PORT}`));
+app.listen(PORT, () => console.log('Servidor na porta ' + PORT));
