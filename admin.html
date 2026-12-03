@@ -19,6 +19,7 @@ header{background:#fff;padding:18px 5%;display:flex;justify-content:space-betwee
 .btn-secondary{background:#eee;color:#333}
 .btn-success{background:#28a745;color:#fff}
 .btn-danger{background:#dc3545;color:#fff}
+.btn-warning{background:#f0b500;color:#fff}
 .wrap{max-width:1200px;margin:0 auto;padding:30px 20px}
 h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
 .tabs{display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap}
@@ -26,7 +27,14 @@ h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
 .tab.active{background:#713f50;color:#fff;border-color:#713f50}
 .panel{display:none}
 .panel.active{display:block}
-.card{background:#fff;padding:20px;border-radius:15px;margin:12px 0;box-shadow:0 3px 15px #00000008;border-left:4px solid #713f50}
+.card{background:#fff;padding:20px;border-radius:15px;margin:12px 0;box-shadow:0 3px 15px #00000008;border-left:4px solid #713f50;display:flex;justify-content:space-between;align-items:center}
+.card-info{flex:1}
+.card-id{font-weight:700;font-size:16px;color:#713f50}
+.card-details{font-size:13px;color:#555;margin-top:5px}
+.card-status{font-weight:700;font-size:14px}
+.status-pago{color:#28a745}
+.status-pendente{color:#f0b500}
+.status-cancelado{color:#dc3545}
 .product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:15px}
 .prod-card{background:#fff;border-radius:12px;padding:15px;box-shadow:0 2px 8px #00000005;display:flex;gap:15px;align-items:start}
 .prod-img{width:80px;height:80px;border-radius:8px;background:#f0e8e5;display:grid;place-items:center;font-size:30px;overflow:hidden;flex-shrink:0}
@@ -34,17 +42,13 @@ h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
 .prod-info{flex:1}
 .prod-name{font-weight:700;margin-bottom:5px;font-size:14px}
 .prod-cat{font-size:11px;color:#777;margin-bottom:8px}
-.edit-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 .input-sm{padding:6px 10px;border:1px solid #e9e1dd;border-radius:8px;font-size:13px;width:100%}
 .label-sm{font-size:11px;font-weight:700;color:#713f50;margin-bottom:3px;display:block}
-.modal{display:none;position:fixed;inset:0;background:#000a;z-index:100;padding:20px;overflow-y:auto}
-.modal.show{display:block}
-.box{background:#fff;max-width:500px;margin:30px auto;border-radius:20px;padding:25px}
-.close{float:right;font-size:28px;cursor:pointer;border:0;background:none}
 .form-group{margin-bottom:15px}
 .form-group label{display:block;margin-bottom:5px;font-weight:600;font-size:13px}
 .form-group input,.form-group select{width:100%;padding:10px;border:1px solid #e9e1dd;border-radius:8px}
-@media(max-width:600px){.prod-card{flex-direction:column}}
+.alert-box{background:#fff3cd;border-left:4px solid #f0b500;padding:15px;border-radius:10px;margin:15px 0;font-size:13px}
+@media(max-width:600px){.prod-card{flex-direction:column}.card{flex-direction:column;gap:10px}}
 </style>
 </head>
 <body>
@@ -87,7 +91,7 @@ h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
 
 <!-- PAINEL ADICIONAR -->
 <div class="panel" id="panel-adicionar">
-<div class="card">
+<div class="card" style="display:block">
 <h2 style="margin-bottom:15px">Cadastrar Novo Produto</h2>
 <div class="form-group"><label>Nome do Produto</label><input id="newName" placeholder="Ex: Batom Matte Vermelho"></div>
 <div class="form-group"><label>Categoria</label>
@@ -104,15 +108,23 @@ h1{color:#713f50;margin-bottom:20px;font-family:Georgia,serif}
 </div>
 </div>
 
-<!-- PAINEL PEDIDOS (Simplificado) -->
+<!-- PAINEL PEDIDOS -->
 <div class="panel" id="panel-pedidos">
-<div id="ordersList"><p style="text-align:center;color:#999;padding:20px">Carregando pedidos...</p></div>
+<div class="alert-box">
+<b>⚙️ Gerenciamento de Pedidos Pendentes:</b><br><br>
+🔄 <b>Automático:</b> Pedidos pendentes são removidos automaticamente após 3 horas.<br>
+🗑️ <b>Manual:</b> Use o botão abaixo para remover todos os pedidos pendentes agora.
+</div>
+<div style="margin:15px 0">
+<button class="btn btn-danger" onclick="removerPendentes()" style="padding:12px 25px">🗑️ Remover Todos os Pedidos Pendentes</button>
+</div>
+<div id="ordersList"></div>
 </div>
 
 </main>
 
 <script>
-// CARREGAR DADOS SALVOS OU USAR PADRÃO
+// CARREGAR DADOS
 let PRODUCTS = JSON.parse(localStorage.getItem('srg_products')) || [
 {"id":1,"cat":"Corpo e Perfumaria","name":"Hidratante corporal Bio Instinto Vanilla 400 ml","price":24.99,"stock":1,"img":"","emoji":"🧴"},
 {"id":2,"cat":"Corpo e Perfumaria","name":"Hidratante corporal Bio Instinto Melancia 400 ml","price":24.99,"stock":1,"img":"","emoji":"🍉"},
@@ -139,10 +151,9 @@ let PRODUCTS = JSON.parse(localStorage.getItem('srg_products')) || [
 ];
 
 function saveProducts(){ localStorage.setItem('srg_products', JSON.stringify(PRODUCTS)); renderEdit(); }
-
 function money(n){ return 'R$ ' + Number(n).toFixed(2).replace('.',','); }
 
-// RENDERIZAR LISTA DE EDIÇÃO
+// RENDERIZAR PRODUTOS
 function renderEdit(){
   const grid = document.getElementById('productsGrid');
   grid.innerHTML = PRODUCTS.map((p,i) => `
@@ -151,42 +162,41 @@ function renderEdit(){
       <div class="prod-info">
         <div class="prod-name">${p.name}</div>
         <div class="prod-cat">${p.cat}</div>
-        
         <span class="label-sm">Preço:</span>
         <input class="input-sm" type="number" step="0.01" value="${p.price}" onchange="updateField(${i},'price',this.value)">
-        
         <span class="label-sm" style="margin-top:5px">Estoque:</span>
         <input class="input-sm" type="number" value="${p.stock}" onchange="updateField(${i},'stock',this.value)">
-        
         <span class="label-sm" style="margin-top:5px">URL da Imagem:</span>
         <input class="input-sm" placeholder="Cole o link da foto..." value="${p.img||''}" onchange="updateField(${i},'img',this.value)">
-        
-        <div class="edit-row" style="margin-top:10px">
+        <div style="margin-top:10px">
           <button class="btn btn-danger" style="padding:5px 10px;font-size:11px" onclick="deleteProduct(${i})">🗑️ Excluir</button>
         </div>
       </div>
     </div>
   `).join('');
-  
-  // Atualizar também a aba de pedidos se existir
   renderOrders();
 }
 
 function updateField(index, field, value){
   if(field === 'price' || field === 'stock') value = parseFloat(value);
   PRODUCTS[index][field] = value;
-  
-  // CORREÇÃO: Salva também no bb_stock para sincronizar com a loja
+  // Sincroniza estoque com a loja
   if(field === 'stock'){
     const stockData = {};
     PRODUCTS.forEach(p => stockData[p.id] = p.stock);
     localStorage.setItem('bb_stock', JSON.stringify(stockData));
   }
-  
   saveProducts();
 }
 
-// ADICIONAR NOVO PRODUTO
+function deleteProduct(index){
+  if(confirm('Excluir este produto?')){
+    PRODUCTS.splice(index, 1);
+    saveProducts();
+  }
+}
+
+// ADICIONAR PRODUTO
 function addProduct(){
   const name = document.getElementById('newName').value.trim();
   const cat = document.getElementById('newCat').value;
@@ -194,24 +204,15 @@ function addProduct(){
   const stock = parseInt(document.getElementById('newStock').value);
   const img = document.getElementById('newImg').value.trim();
   const emoji = document.getElementById('newEmoji').value.trim() || '📦';
-  
-  if(!name || isNaN(price)){
-    alert('Preencha nome e preço corretamente!');
-    return;
-  }
-  
+  if(!name || isNaN(price)){ alert('Preencha nome e preço!'); return; }
   const newId = PRODUCTS.length > 0 ? Math.max(...PRODUCTS.map(p=>p.id)) + 1 : 1;
-  
   PRODUCTS.push({ id: newId, cat, name, price, stock, img, emoji });
   saveProducts();
-  
-  // Limpar formulário
   document.getElementById('newName').value = '';
   document.getElementById('newPrice').value = '';
   document.getElementById('newImg').value = '';
   document.getElementById('newEmoji').value = '';
-  
-  alert('✅ Produto adicionado com sucesso!');
+  alert('✅ Produto adicionado!');
   showTab('editar', document.querySelector('.tab'));
 }
 
@@ -224,27 +225,78 @@ function showTab(name, el){
   document.getElementById('panel-'+name).classList.add('active');
 }
 
-// PEDIDOS (Leitura simples do localStorage da loja)
+// PEDIDOS
 function renderOrders(){
   const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
   const list = document.getElementById('ordersList');
+  
   if(orders.length === 0){
-    list.innerHTML = '<div style="text-align:center;padding:40px;color:#999">Nenhum pedido registrado ainda.</div>';
+    list.innerHTML = '<div style="text-align:center;padding:40px;color:#999">Nenhum pedido registrado.</div>';
     return;
   }
-  list.innerHTML = orders.slice().reverse().map(o => `
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;margin-bottom:10px">
-        <b>${o.id}</b>
-        <span style="color:${o.status==='Pago'?'#28a745':'#f0b500'}">${o.status}</span>
+  
+  list.innerHTML = orders.slice().reverse().map(o => {
+    const statusClass = o.status==='Pago'?'status-pago':o.status==='Pendente'?'status-pendente':'status-cancelado';
+    const statusText = o.status==='Pago'?'✅ Pago':o.status==='Pendente'?'⏳ Pendente':'❌ Cancelado';
+    
+    return `
+      <div class="card">
+        <div class="card-info">
+          <div class="card-id">${o.id}</div>
+          <div class="card-details">
+            👤 ${o.customer.name} • 💰 ${money(o.total)}<br>
+            📅 ${new Date(o.date).toLocaleString('pt-BR')}
+            ${o.expiresAt ? '<br>⏰ Expira: ' + new Date(o.expiresAt).toLocaleString('pt-BR') : ''}
+          </div>
+        </div>
+        <div class="card-status ${statusClass}">${statusText}</div>
       </div>
-      <div style="font-size:13px;color:#555">
-        👤 ${o.customer.name} • 💰 ${money(o.total)}<br>
-        📅 ${new Date(o.date).toLocaleString('pt-BR')}
-      </div>
-    </div>
-  `).join('');
+    `;
+  }).join('');
 }
+
+// REMOVER PEDIDOS PENDENTES (MANUAL)
+function removerPendentes(){
+  const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+  const pendentes = orders.filter(o => o.status === 'Pendente');
+  
+  if(pendentes.length === 0){
+    alert('Não há pedidos pendentes para remover.');
+    return;
+  }
+  
+  if(!confirm(`Remover ${pendentes.length} pedido(s) pendente(s)?\n\n${pendentes.map(o=>o.id).join(', ')}`)){
+    return;
+  }
+  
+  const restantes = orders.filter(o => o.status !== 'Pendente');
+  localStorage.setItem('bb_orders', JSON.stringify(restantes));
+  
+  alert(`✅ ${pendentes.length} pedido(s) pendente(s) removido(s)!`);
+  renderOrders();
+}
+
+// AUTOMÁTICO: Remove pendentes expirados a cada 5 minutos
+function limparPendentesAutomatico(){
+  const orders = JSON.parse(localStorage.getItem('bb_orders') || '[]');
+  const agora = Date.now();
+  const restantes = orders.filter(o => {
+    if(o.status === 'Pendente' && o.expiresAt){
+      const expira = new Date(o.expiresAt).getTime();
+      if(agora > expira){
+        console.log('Pedido expirado removido:', o.id);
+        return false;
+      }
+    }
+    return true;
+  });
+  localStorage.setItem('bb_orders', JSON.stringify(restantes));
+}
+
+// Executa automático a cada 5 minutos
+setInterval(limparPendentesAutomatico, 5 * 60 * 1000);
+// Executa ao carregar
+limparPendentesAutomatico();
 
 // INICIAR
 renderEdit();
