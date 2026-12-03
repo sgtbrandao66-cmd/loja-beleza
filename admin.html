@@ -175,14 +175,15 @@ function renderEdit(){
 function updateField(index, field, value){
   if(field === 'price' || field === 'stock') value = parseFloat(value);
   PRODUCTS[index][field] = value;
-  saveProducts();
-}
-
-function deleteProduct(index){
-  if(confirm('Excluir este produto?')){
-    PRODUCTS.splice(index, 1);
-    saveProducts();
+  
+  // CORREÇÃO: Salva também no bb_stock para sincronizar com a loja
+  if(field === 'stock'){
+    const stockData = {};
+    PRODUCTS.forEach(p => stockData[p.id] = p.stock);
+    localStorage.setItem('bb_stock', JSON.stringify(stockData));
   }
+  
+  saveProducts();
 }
 
 // ADICIONAR NOVO PRODUTO
