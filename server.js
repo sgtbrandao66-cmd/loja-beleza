@@ -105,6 +105,68 @@ app.post('/api/criar-preferencia', async (req, res) => {
     
     const baseUrl = req.headers.origin || 'https://loja-beleza-te2a.onrender.com';
     
+    // CORREÇÃO: Adiciona payer com email obrigatório para permitir pagamento sem conta
+    const response = await axios.post(
+      'https://api.mercadopago.com/checkout/preferences',
+      {
+        items: mpItems,
+        payer: {
+          name: customerName || 'Cliente',
+          email: customerEmail || 'cliente@loja.com'
+        },
+        external_reference: orderId,
+        back_urls: {
+          success: baseUrl + '/index.html?status=approved&order_id=' + orderId,
+          failure: baseUrl + '/index.html?status=failure&order_id=' + orderId,
+          pending: baseUrl + '/index.html?status=pending&order_id=' + orderId
+        },
+        auto_return: 'approved',
+        notification_url: req.protocol + '://' + req.get('host') + '/api/webhook',
+        statement_descriptor: 'STUDIO RAYCE GOMES',
+        // CORREÇÃO: Permite pagamento sem conta MP
+        payment_methods: {
+          excluded_payment_types: [],
+          installments: 12
+        },
+        // CORREÇÃO: Não exige login prévio
+        additional_info: {
+          shopper: {
+            first_name: customerName || 'Cliente',
+            email: customerEmail || 'cliente@loja.com'
+          }
+        }
+      },
+      {
+        headers: {
+          'Authorization': 'Bearer ' + MP_ACCESS_TOKEN,
+          'Content-Type': 'application/json'
+        }
+      }
+    );
+    
+    const preference = response.data;
+    console.log('Preferência criada:', preference.id);
+    
+    res.json({
+      success: true,
+      preferenceId: preference.id,
+      initPoint: preference.init_point,
+      sandboxInitPoint: preference.sandbox_init_point,
+      orderId: orderId
+    });
+  } catch (error) {
+    console.error('Erro ao criar preferência:', error.response?.data || error.message);
+    res.status(500).json({
+      error: 'Erro ao criar pagamento',
+      details: error.response?.data?.message || error.message
+    });
+  }
+});
+    
+    console.log('Itens enviados ao MP:', JSON.stringify(mpItems));
+    
+    const baseUrl = req.headers.origin || 'https://loja-beleza-te2a.onrender.com';
+    
     const response = await axios.post(
       'https://api.mercadopago.com/checkout/preferences',
       {
