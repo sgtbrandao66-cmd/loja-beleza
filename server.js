@@ -33,8 +33,6 @@ app.post('/api/criar-pix', async (req, res) => {
     }
     
     const emailValido = (customerEmail && customerEmail.includes('@')) ? customerEmail : 'pagamento@loja.com';
-    
-    // CORREÇÃO: Gerar idempotency key válido
     const idempotencyKey = 'pix-' + orderId + '-' + Date.now();
     
     console.log('Enviando para MP com idempotency:', idempotencyKey);
@@ -75,92 +73,80 @@ app.post('/api/criar-pix', async (req, res) => {
   }
 });
 
-// ROTA: Criar pagamento com CARTÃO
-app.post('/api/criar-pagamento-cartao', async (req, res) => {
+// ROTA: Criar preferência de pagamento (Checkout Pro - Cartão/PIX/Boleto)
+app.post('/api/criar-preferencia', async (req, res) => {
   try {
-    const { orderId, amount, customerName, customerEmail, token, installments, paymentTypeId } = req.body;
+    const { orderId, amount, customerName, customerEmail, items } = req.body;
     
-    console.log('Cartão:', { orderId, amount, paymentTypeId, installments });
+    console.log('Recebendo Checkout Pro:', { orderId, amount, itemsCount: items?.length });
     
-    if (!MP_ACCESS_TOKEN) return res.status(500).json({ error: 'Token faltando' });
-    if (!token) return res.status(400).json({ error: 'Token do cartão faltando' });
+    if (!MP_ACCESS_TOKEN) {
+      return res.status(500).json({ error: 'Token não configurado' });
+    }
     
-    const idempotencyKey = 'card-' + orderId + '-' + Date.now();
+    // Monta os itens para o Mercado Pago
+    const mpItems = (items || []).map(item => ({
+      title: item.title || item.name || 'Produto',
+      quantity: item.quantity || 1,
+      unit_price: parseFloat(item.unit_price || item.price || 0),
+      currency_id: 'BRL'
+    }));
     
-    const response = await axios.post('https://api.mercadopago.com/v1/payments', {
-      transaction_amount: parseFloat(amount),
-      token: token,
-      description: 'Pedido ' + orderId,
-      payment_method_id: paymentTypeId || 'credit_card',
-      installments: parseInt(installments) || 1,
-      payer: { 
-        email: customerEmail || 'cliente@loja.com',
-        first_name: customerName || 'Cliente'
+    if (mpItems.length === 0) {
+      mpItems.push({
+        title: 'Pedido ' + orderId,
+        quantity: 1,
+        unit_price: parseFloat(amount),
+        currency_id: 'BRL'
+      });
+    }
+    
+    console.log('Itens enviados ao MP:', JSON.stringify(mpItems));
+    
+    const baseUrl = req.headers.origin || 'https://loja-beleza-te2a.onrender.com';
+    
+    const response = await axios.post(
+      'https://api.mercadopago.com/checkout/preferences',
+      {
+        items: mpItems,
+        payer: {
+          name: customerName || 'Cliente',
+          email: customerEmail || 'cliente@loja.com'
+        },
+        external_reference: orderId,
+        back_urls: {
+          success: baseUrl + '/index.html?status=approved&order_id=' + orderId,
+          failure: baseUrl + '/index.html?status=failure&order_id=' + orderId,
+          pending: baseUrl + '/index.html?status=pending&order_id=' + orderId
+        },
+        auto_return: 'approved',
+        notification_url: req.protocol + '://' + req.get('host') + '/api/webhook',
+        statement_descriptor: 'STUDIO RAYCE GOMES'
       },
-      external_reference: orderId,
-      notification_url: req.protocol + '://' + req.get('host') + '/api/webhook'
-    }, {
-      headers: { 
-        'Authorization': 'Bearer ' + MP_ACCESS_TOKEN, 
-        'Content-Type': 'application/json',
-        'X-Idempotency-Key': idempotencyKey
+      {
+        headers: {
+          'Authorization': 'Bearer ' + MP_ACCESS_TOKEN,
+          'Content-Type': 'application/json'
+        }
       }
-    });
+    );
     
-    const p = response.data;
-    console.log('Pagamento cartão:', p.id, 'Status:', p.status);
+    const preference = response.data;
+    console.log('Preferência criada:', preference.id);
     
     res.json({
       success: true,
-      paymentId: p.id,
-      status: p.status,
-      detail: p.status_detail,
-      message: p.message
+      preferenceId: preference.id,
+      initPoint: preference.init_point,
+      sandboxInitPoint: preference.sandbox_init_point,
+      orderId: orderId
     });
   } catch (error) {
-    console.error('Erro Cartão:', error.response?.data);
-    res.status(500).json({ 
-      error: 'Erro ao processar cartão', 
-      details: error.response?.data?.message || error.response?.data?.cause?.[0]?.description 
+    console.error('Erro ao criar preferência:', error.response?.data || error.message);
+    res.status(500).json({
+      error: 'Erro ao criar pagamento',
+      details: error.response?.data?.message || error.message
     });
-  }
-});
-
-// ROTA: Gerar token do cartão
-app.post('/api/card-token', async (req, res) => {
-  try {
-    const { cardNumber, expirationMonth, expirationYear, securityCode, cardholderName } = req.body;
-    
-    console.log('Recebendo token:', { 
-      cardNumber: cardNumber?.substring(0,6)+'...', 
-      expirationMonth, 
-      expirationYear, 
-      securityCode 
-    });
-    
-    // CORREÇÃO: Garantir que o ano tenha 4 dígitos
-    let fullYear = parseInt(expirationYear);
-    if (fullYear < 100) {
-      fullYear = 2000 + fullYear;
-    }
-    
-    console.log('Ano convertido:', fullYear);
-    
-    const response = await axios.post('https://api.mercadopago.com/v1/card_tokens', {
-      card_number: cardNumber.replace(/\s/g, ''),
-      expiration_month: parseInt(expirationMonth),
-      expiration_year: fullYear,
-      security_code: securityCode,
-      cardholder: { name: cardholderName }
-    }, {
-      headers: { 'Authorization': 'Bearer ' + MP_ACCESS_TOKEN, 'Content-Type': 'application/json' }
-    });
-    
-    console.log('Token criado:', response.data.id);
-    res.json({ id: response.data.id, status: response.data.status });
-  } catch (error) {
-    console.error('Erro token:', error.response?.data);
-    res.status(500).json({ error: 'Erro ao validar cartão', details: error.response?.data?.message });
   }
 });
 
